@@ -158,9 +158,20 @@ jobs:
             done
           done
 
+          # Values from Vault are not GitHub secrets, so GitHub would print them wherever
+          # ENV_ARGS_STRING appears (every later step lists its environment). Mask each value
+          # before it is written anywhere.
+          mask() {
+            while IFS= read -r line; do
+              if [ -n "$line" ]; then echo "::add-mask::$line"; fi
+            done <<< "$1"
+          }
+
           ENV_ARGS_STRING=""
           for k in $(printf "%s\n" "${!env_map[@]}" | sort -u); do
+            mask "${env_map[$k]}"
             escaped_value=$(printf '%s\n' "${env_map[$k]}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            mask "$escaped_value"
             ENV_ARGS_STRING="$ENV_ARGS_STRING --env \"$k=$escaped_value\""
           done
 
