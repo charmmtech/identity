@@ -2,9 +2,9 @@ syntax = "proto3";
 
 package charmmtech.identity.v1;
 
-option go_package = "github.com/charmmtech/identity/gen/charmmtech/identity/v1;identityv1";
-
 import "charmmtech/identity/v1/identity.proto";
+
+option go_package = "github.com/charmmtech/identity/gen/charmmtech/identity/v1;identityv1";
 
 service IdentityService {
   rpc GetUser(GetUserRequest) returns (GetUserResponse);

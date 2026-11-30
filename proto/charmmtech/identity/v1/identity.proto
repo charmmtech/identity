@@ -2,10 +2,10 @@ syntax = "proto3";
 
 package charmmtech.identity.v1;
 
-option go_package = "github.com/charmmtech/identity/gen/charmmtech/identity/v1;identityv1";
-
-import "google/protobuf/timestamp.proto";
 import "charmmtech/common/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/charmmtech/identity/gen/charmmtech/identity/v1;identityv1";
 
 enum IdentityProviderType {
   IDENTITY_PROVIDER_TYPE_UNSPECIFIED = 0;
