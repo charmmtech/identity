@@ -1,0 +1,190 @@
+name: CI/CD
+
+# Runs in order: Buf CI -> Test -> Build and Push Docker Image -> Deploy Service.
+# Every push and pull request runs Buf CI and the tests. Images are built and deployed only for
+# pushes to the default branch, and only after both pass.
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  delete:
+
+permissions:
+  contents: read
+
+jobs:
+  buf:
+    name: Buf CI
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bufbuild/buf-action@v1
+        with:
+          token: ${{ secrets.BUF_TOKEN }}
+          setup_only: false
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+  test:
+    name: Test
+    needs: buf
+    if: github.event_name != 'delete'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        env:
+          GOPRIVATE: buf.build
+          GONOSUMDB: buf.build
+          BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+        run: |
+          printf 'machine buf.build login token password %s\n' "$BUF_TOKEN" > ~/.netrc
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
+
+  build-and-push:
+    name: Build and Push Docker Image
+    needs: test
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+      IMAGE_NAME: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Git SHA
+        run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --secret id=buf_token,env=BUF_TOKEN \
+            -t "$REGISTRY/$IMAGE_NAME:$sha" \
+            -t "$REGISTRY/$IMAGE_NAME:latest" \
+            .
+        env:
+          BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+
+      - name: Push Docker image
+        run: |
+          docker push "$REGISTRY/$IMAGE_NAME:$sha"
+          docker push "$REGISTRY/$IMAGE_NAME:latest"
+
+  deploy:
+    name: Deploy Service
+    needs: build-and-push
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    # Never run two deploys at once; a newer push waits for the current deploy to finish.
+    concurrency:
+      group: deploy-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write # Required for OIDC
+      contents: read
+      packages: read
+    env:
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      SERVICE: ${{ github.event.repository.name }}
+      NETWORK: backend
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gpg jq
+          wget -O- https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" \
+            | sudo tee /etc/apt/sources.list.d/hashicorp.list
+          sudo apt-get update
+          sudo apt-get install -y vault
+
+      - name: Get GitHub OIDC token
+        run: |
+          echo "OIDC_TOKEN=$(curl -s \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=vault" \
+            | jq -r '.value')" >> "$GITHUB_ENV"
+
+      - name: Login to Vault using OIDC
+        run: |
+          vault write -format=json auth/jwt/login \
+            role=github-actions \
+            jwt="$OIDC_TOKEN" > vault_token.json
+          echo "VAULT_TOKEN=$(jq -r .auth.client_token vault_token.json)" >> "$GITHUB_ENV"
+
+      - name: Build Environment Variables from Vault
+        run: |
+          set -euo pipefail
+
+          declare -A env_map
+
+          # Shared secrets
+          for secret in app auth keycloak error; do
+            echo "👮 Fetching shared secret: $secret"
+            VARS=$(vault kv get -format=json "secret/prod/shared/$secret" |
+              jq -r '.data.data | to_entries | .[] | "\(.key)=\(.value)"')
+            for kv in $VARS; do
+              env_map["${kv%%=*}"]="${kv#*=}"
+            done
+          done
+
+          # Service secrets
+          for key in app keycloak; do
+            echo "👮 Fetching service secret: $SERVICE/$key"
+            VARS=$(vault kv get -format=json "secret/prod/services/$SERVICE/$key" |
+              jq -r '.data.data | to_entries | .[] | "\(.key)=\(.value)"')
+            for kv in $VARS; do
+              env_map["${kv%%=*}"]="${kv#*=}"
+            done
+          done
+
+          ENV_ARGS_STRING=""
+          for k in $(printf "%s\n" "${!env_map[@]}" | sort -u); do
+            escaped_value=$(printf '%s\n' "${env_map[$k]}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            ENV_ARGS_STRING="$ENV_ARGS_STRING --env \"$k=$escaped_value\""
+          done
+
+          echo "✅ Built environment args"
+          {
+            echo "ENV_ARGS_STRING<<EOF"
+            echo "$ENV_ARGS_STRING"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      # Secrets: log only which variables are set, never their values.
+      - name: List deployed variables
+        run: echo "$ENV_ARGS_STRING" | grep -o -- '--env "[^=]*' | sed 's/--env "//'
+
+      - name: SSH Deploy
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: SERVICE,NETWORK,ENV_ARGS_STRING
+          script: |
+            docker login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
+            docker network inspect $NETWORK || docker network create $NETWORK
+            docker pull ghcr.io/${{ github.repository }}:latest || true
+            docker rm -f $SERVICE || true
+            eval "docker run -d --name $SERVICE --network $NETWORK $ENV_ARGS_STRING ghcr.io/${{ github.repository }}:latest"
