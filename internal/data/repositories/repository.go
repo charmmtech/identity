@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	commonv1 "buf.build/gen/go/charmmtech/common/protocolbuffers/go/charmmtech/common/v1"
 	"connectrpc.com/connect"
 	"github.com/Nerzal/gocloak/v13"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
@@ -62,9 +63,12 @@ func (repository *keycloakRepository) ListUsers(ctx context.Context, req *identi
 		}
 	}
 
+	roles, groupIDs := listUsersFilters(req)
+
 	var users []*gocloak.User
-	if req.GetRole() != "" {
-		users, err = repository.usersWithRole(ctx, token, req.GetRole())
+	if len(roles) > 0 || len(groupIDs) > 0 {
+		users, err = repository.usersMatching(ctx, token, roles, groupIDs)
+		users = paginate(users, req.GetPage())
 	} else {
 		users, err = repository.client.GetUsers(ctx, token, repository.realm, params)
 	}
@@ -77,9 +81,6 @@ func (repository *keycloakRepository) ListUsers(ctx context.Context, req *identi
 		hydrated, err := repository.hydrateUser(ctx, token, user, req.GetIncludeRoles(), req.GetIncludeGroups())
 		if err != nil {
 			return nil, err
-		}
-		if req.GetGroupId() != "" && !contains(hydrated.Groups, req.GetGroupId()) {
-			continue
 		}
 		response = append(response, hydrated)
 	}
@@ -615,34 +616,86 @@ func (repository *keycloakRepository) hydrateUser(ctx context.Context, token str
 	return utils.UserFromKeycloak(user, repository.realm, roles, groups, groupDetails), nil
 }
 
-// usersWithRole returns every user holding the realm role, whether it is
+// listUsersFilters merges the repeated roles/group_ids filters with the
+// deprecated single-value role/group_id fields, dropping blanks and duplicates.
+func listUsersFilters(req *identityv1.ListUsersRequest) (roles []string, groupIDs []string) {
+	roles = dedupe(append(append([]string{}, req.GetRoles()...), req.GetRole()))
+	groupIDs = dedupe(append(append([]string{}, req.GetGroupIds()...), req.GetGroupId()))
+	return roles, groupIDs
+}
+
+// paginate applies a page request to an in-memory result set. A nil page or a
+// non-positive limit returns everything, matching the unfiltered path.
+func paginate[T any](items []T, page *commonv1.PageRequest) []T {
+	if page == nil || page.GetLimit() <= 0 {
+		return items
+	}
+	limit := int(page.GetLimit())
+	first := int(page.GetPage()) * limit
+	if first < 0 || first >= len(items) {
+		return items[:0]
+	}
+	end := first + limit
+	if end > len(items) {
+		end = len(items)
+	}
+	return items[first:end]
+}
+
+// userSet collects users once each, keeping the order they were first seen.
+type userSet struct {
+	seen  map[string]struct{}
+	users []*gocloak.User
+}
+
+func newUserSet() *userSet {
+	return &userSet{seen: make(map[string]struct{}), users: make([]*gocloak.User, 0)}
+}
+
+func (set *userSet) add(batch []*gocloak.User) {
+	for _, user := range batch {
+		if user == nil || user.ID == nil {
+			continue
+		}
+		if _, ok := set.seen[*user.ID]; ok {
+			continue
+		}
+		set.seen[*user.ID] = struct{}{}
+		set.users = append(set.users, user)
+	}
+}
+
+const listPageSize = 100
+
+// usersMatching returns every user who holds any of the realm roles or is a
+// member of any of the groups.
+func (repository *keycloakRepository) usersMatching(ctx context.Context, token string, roles []string, groupIDs []string) ([]*gocloak.User, error) {
+	set := newUserSet()
+	for _, role := range roles {
+		if err := repository.addUsersWithRole(ctx, token, set, role); err != nil {
+			return nil, err
+		}
+	}
+	for _, groupID := range groupIDs {
+		if err := repository.addGroupMembers(ctx, token, set, groupID); err != nil {
+			return nil, err
+		}
+	}
+	return set.users, nil
+}
+
+// addUsersWithRole adds every user holding the realm role, whether it is
 // mapped to them directly or inherited through a group. Keycloak's
 // role-users endpoint only returns direct mappings, and realm roles in this
 // project are granted through groups (e.g. "Country Managers").
-func (repository *keycloakRepository) usersWithRole(ctx context.Context, token string, roleName string) ([]*gocloak.User, error) {
-	const pageSize = 100
-	seen := make(map[string]struct{})
-	users := make([]*gocloak.User, 0)
-	add := func(batch []*gocloak.User) {
-		for _, user := range batch {
-			if user == nil || user.ID == nil {
-				continue
-			}
-			if _, ok := seen[*user.ID]; ok {
-				continue
-			}
-			seen[*user.ID] = struct{}{}
-			users = append(users, user)
-		}
-	}
-
-	for first := 0; ; first += pageSize {
+func (repository *keycloakRepository) addUsersWithRole(ctx context.Context, token string, set *userSet, roleName string) error {
+	for first := 0; ; first += listPageSize {
 		batch, err := repository.client.GetUsersByRoleName(ctx, token, repository.realm, roleName, gocloak.GetUsersByRoleParams{
 			First: gocloak.IntP(first),
-			Max:   gocloak.IntP(pageSize),
+			Max:   gocloak.IntP(listPageSize),
 		})
 		if err != nil {
-			return nil, err
+			return err
 		}
 		// The role-users endpoint returns brief representations without
 		// attributes (country, state), so load the full user.
@@ -650,43 +703,52 @@ func (repository *keycloakRepository) usersWithRole(ctx context.Context, token s
 			if user == nil || user.ID == nil || user.Attributes != nil {
 				continue
 			}
+			if _, ok := set.seen[*user.ID]; ok {
+				continue
+			}
 			full, err := repository.client.GetUserByID(ctx, token, repository.realm, *user.ID)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			batch[i] = full
 		}
-		add(batch)
-		if len(batch) < pageSize {
+		set.add(batch)
+		if len(batch) < listPageSize {
 			break
 		}
 	}
 
 	groups, err := repository.client.GetGroupsByRole(ctx, token, repository.realm, roleName)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, group := range groups {
 		if group == nil || group.ID == nil {
 			continue
 		}
-		for first := 0; ; first += pageSize {
-			batch, err := repository.client.GetGroupMembers(ctx, token, repository.realm, *group.ID, gocloak.GetGroupsParams{
-				BriefRepresentation: gocloak.BoolP(false),
-				First:               gocloak.IntP(first),
-				Max:                 gocloak.IntP(pageSize),
-			})
-			if err != nil {
-				return nil, err
-			}
-			add(batch)
-			if len(batch) < pageSize {
-				break
-			}
+		if err := repository.addGroupMembers(ctx, token, set, *group.ID); err != nil {
+			return err
 		}
 	}
+	return nil
+}
 
-	return users, nil
+// addGroupMembers adds every direct member of the group.
+func (repository *keycloakRepository) addGroupMembers(ctx context.Context, token string, set *userSet, groupID string) error {
+	for first := 0; ; first += listPageSize {
+		batch, err := repository.client.GetGroupMembers(ctx, token, repository.realm, groupID, gocloak.GetGroupsParams{
+			BriefRepresentation: gocloak.BoolP(false),
+			First:               gocloak.IntP(first),
+			Max:                 gocloak.IntP(listPageSize),
+		})
+		if err != nil {
+			return err
+		}
+		set.add(batch)
+		if len(batch) < listPageSize {
+			return nil
+		}
+	}
 }
 
 func (repository *keycloakRepository) effectiveUserRoles(ctx context.Context, token string, userID string) ([]*gocloak.Role, error) {

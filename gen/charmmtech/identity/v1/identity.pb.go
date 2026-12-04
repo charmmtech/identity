@@ -1007,15 +1007,23 @@ func (x *GetUserResponse) GetUser() *User {
 }
 
 type ListUsersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *v1.PageRequest        `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	Search        string                 `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
-	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
-	Username      string                 `protobuf:"bytes,4,opt,name=username,proto3" json:"username,omitempty"`
-	Role          string                 `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
-	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	IncludeGroups bool                   `protobuf:"varint,7,opt,name=include_groups,json=includeGroups,proto3" json:"include_groups,omitempty"`
-	IncludeRoles  bool                   `protobuf:"varint,8,opt,name=include_roles,json=includeRoles,proto3" json:"include_roles,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Page     *v1.PageRequest        `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	Search   string                 `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
+	Email    string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Username string                 `protobuf:"bytes,4,opt,name=username,proto3" json:"username,omitempty"`
+	// Deprecated: use roles. Still honoured and merged into roles.
+	Role string `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
+	// Deprecated: use group_ids. Still honoured and merged into group_ids.
+	GroupId       string `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	IncludeGroups bool   `protobuf:"varint,7,opt,name=include_groups,json=includeGroups,proto3" json:"include_groups,omitempty"`
+	IncludeRoles  bool   `protobuf:"varint,8,opt,name=include_roles,json=includeRoles,proto3" json:"include_roles,omitempty"`
+	// Realm role names. A user matches if they hold any of these roles,
+	// directly or through a group.
+	Roles []string `protobuf:"bytes,9,rep,name=roles,proto3" json:"roles,omitempty"`
+	// Group IDs. A user matches if they are a member of any of these groups.
+	// When both roles and group_ids are set, a user matching either is returned.
+	GroupIds      []string `protobuf:"bytes,10,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1104,6 +1112,20 @@ func (x *ListUsersRequest) GetIncludeRoles() bool {
 		return x.IncludeRoles
 	}
 	return false
+}
+
+func (x *ListUsersRequest) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *ListUsersRequest) GetGroupIds() []string {
+	if x != nil {
+		return x.GroupIds
+	}
+	return nil
 }
 
 type ListUsersResponse struct {
@@ -3498,7 +3520,7 @@ var File_charmmtech_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"%charmmtech/identity/v1/identity.proto\x12\x16charmmtech.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!charmmtech/common/v1/common.proto\"\x86\x01\n" +
+	"%charmmtech/identity/v1/identity.proto\x12\x16charmmtech.identity.v1\x1a!charmmtech/common/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x86\x01\n" +
 	"\vProviderRef\x12@\n" +
 	"\x04type\x18\x01 \x01(\x0e2,.charmmtech.identity.v1.IdentityProviderTypeR\x04type\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
@@ -3616,7 +3638,7 @@ const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"\x0eGetUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"C\n" +
 	"\x0fGetUserResponse\x120\n" +
-	"\x04user\x18\x01 \x01(\v2\x1c.charmmtech.identity.v1.UserR\x04user\"\x8e\x02\n" +
+	"\x04user\x18\x01 \x01(\v2\x1c.charmmtech.identity.v1.UserR\x04user\"\xc1\x02\n" +
 	"\x10ListUsersRequest\x125\n" +
 	"\x04page\x18\x01 \x01(\v2!.charmmtech.common.v1.PageRequestR\x04page\x12\x16\n" +
 	"\x06search\x18\x02 \x01(\tR\x06search\x12\x14\n" +
@@ -3625,7 +3647,10 @@ const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"\x04role\x18\x05 \x01(\tR\x04role\x12\x19\n" +
 	"\bgroup_id\x18\x06 \x01(\tR\agroupId\x12%\n" +
 	"\x0einclude_groups\x18\a \x01(\bR\rincludeGroups\x12#\n" +
-	"\rinclude_roles\x18\b \x01(\bR\fincludeRoles\"\x7f\n" +
+	"\rinclude_roles\x18\b \x01(\bR\fincludeRoles\x12\x14\n" +
+	"\x05roles\x18\t \x03(\tR\x05roles\x12\x1b\n" +
+	"\tgroup_ids\x18\n" +
+	" \x03(\tR\bgroupIds\"\x7f\n" +
 	"\x11ListUsersResponse\x122\n" +
 	"\x05users\x18\x01 \x03(\v2\x1c.charmmtech.identity.v1.UserR\x05users\x126\n" +
 	"\x04page\x18\x02 \x01(\v2\".charmmtech.common.v1.PageResponseR\x04page\"L\n" +
