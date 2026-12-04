@@ -118,10 +118,18 @@ message ListUsersRequest {
   string search = 2;
   string email = 3;
   string username = 4;
+  // Deprecated: use roles. Still honoured and merged into roles.
   string role = 5;
+  // Deprecated: use group_ids. Still honoured and merged into group_ids.
   string group_id = 6;
   bool include_groups = 7;
   bool include_roles = 8;
+  // Realm role names. A user matches if they hold any of these roles,
+  // directly or through a group.
+  repeated string roles = 9;
+  // Group IDs. A user matches if they are a member of any of these groups.
+  // When both roles and group_ids are set, a user matching either is returned.
+  repeated string group_ids = 10;
 }
 
 message ListUsersResponse {
