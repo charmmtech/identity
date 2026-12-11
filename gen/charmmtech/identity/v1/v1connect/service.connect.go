@@ -112,6 +112,15 @@ const (
 	// IdentityServiceRemoveRolesFromGroupProcedure is the fully-qualified name of the IdentityService's
 	// RemoveRolesFromGroup RPC.
 	IdentityServiceRemoveRolesFromGroupProcedure = "/charmmtech.identity.v1.IdentityService/RemoveRolesFromGroup"
+	// IdentityServiceGetMyProfileProcedure is the fully-qualified name of the IdentityService's
+	// GetMyProfile RPC.
+	IdentityServiceGetMyProfileProcedure = "/charmmtech.identity.v1.IdentityService/GetMyProfile"
+	// IdentityServiceUpdateMyProfileProcedure is the fully-qualified name of the IdentityService's
+	// UpdateMyProfile RPC.
+	IdentityServiceUpdateMyProfileProcedure = "/charmmtech.identity.v1.IdentityService/UpdateMyProfile"
+	// IdentityServiceGetMyProfileCompletionProcedure is the fully-qualified name of the
+	// IdentityService's GetMyProfileCompletion RPC.
+	IdentityServiceGetMyProfileCompletionProcedure = "/charmmtech.identity.v1.IdentityService/GetMyProfileCompletion"
 )
 
 // IdentityServiceClient is a client for the charmmtech.identity.v1.IdentityService service.
@@ -143,6 +152,10 @@ type IdentityServiceClient interface {
 	DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error)
 	AssignRolesToGroup(context.Context, *connect.Request[v1.AssignRolesToGroupRequest]) (*connect.Response[v1.AssignRolesToGroupResponse], error)
 	RemoveRolesFromGroup(context.Context, *connect.Request[v1.RemoveRolesFromGroupRequest]) (*connect.Response[v1.RemoveRolesFromGroupResponse], error)
+	// Self-service for the signed-in user (customers edit their own profile here).
+	GetMyProfile(context.Context, *connect.Request[v1.GetMyProfileRequest]) (*connect.Response[v1.GetMyProfileResponse], error)
+	UpdateMyProfile(context.Context, *connect.Request[v1.UpdateMyProfileRequest]) (*connect.Response[v1.UpdateMyProfileResponse], error)
+	GetMyProfileCompletion(context.Context, *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the charmmtech.identity.v1.IdentityService
@@ -318,38 +331,59 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("RemoveRolesFromGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		getMyProfile: connect.NewClient[v1.GetMyProfileRequest, v1.GetMyProfileResponse](
+			httpClient,
+			baseURL+IdentityServiceGetMyProfileProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetMyProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMyProfile: connect.NewClient[v1.UpdateMyProfileRequest, v1.UpdateMyProfileResponse](
+			httpClient,
+			baseURL+IdentityServiceUpdateMyProfileProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("UpdateMyProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyProfileCompletion: connect.NewClient[v1.GetMyProfileCompletionRequest, v1.GetMyProfileCompletionResponse](
+			httpClient,
+			baseURL+IdentityServiceGetMyProfileCompletionProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetMyProfileCompletion")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // identityServiceClient implements IdentityServiceClient.
 type identityServiceClient struct {
-	getUser              *connect.Client[v1.GetUserRequest, v1.GetUserResponse]
-	listUsers            *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	createUser           *connect.Client[v1.CreateUserRequest, v1.CreateUserResponse]
-	updateUser           *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
-	deleteUser           *connect.Client[v1.DeleteUserRequest, v1.DeleteUserResponse]
-	setUserEnabled       *connect.Client[v1.SetUserEnabledRequest, v1.SetUserEnabledResponse]
-	setUserPassword      *connect.Client[v1.SetUserPasswordRequest, v1.SetUserPasswordResponse]
-	listUserSessions     *connect.Client[v1.ListUserSessionsRequest, v1.ListUserSessionsResponse]
-	revokeUserSession    *connect.Client[v1.RevokeUserSessionRequest, v1.RevokeUserSessionResponse]
-	getUserMfa           *connect.Client[v1.GetUserMfaRequest, v1.GetUserMfaResponse]
-	updateUserMfa        *connect.Client[v1.UpdateUserMfaRequest, v1.UpdateUserMfaResponse]
-	assignRolesToUser    *connect.Client[v1.AssignRolesToUserRequest, v1.AssignRolesToUserResponse]
-	removeRolesFromUser  *connect.Client[v1.RemoveRolesFromUserRequest, v1.RemoveRolesFromUserResponse]
-	addUserToGroups      *connect.Client[v1.AddUserToGroupsRequest, v1.AddUserToGroupsResponse]
-	removeUserFromGroups *connect.Client[v1.RemoveUserFromGroupsRequest, v1.RemoveUserFromGroupsResponse]
-	getRole              *connect.Client[v1.GetRoleRequest, v1.GetRoleResponse]
-	listRoles            *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
-	createRole           *connect.Client[v1.CreateRoleRequest, v1.CreateRoleResponse]
-	updateRole           *connect.Client[v1.UpdateRoleRequest, v1.UpdateRoleResponse]
-	deleteRole           *connect.Client[v1.DeleteRoleRequest, v1.DeleteRoleResponse]
-	getGroup             *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
-	listGroups           *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
-	createGroup          *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
-	updateGroup          *connect.Client[v1.UpdateGroupRequest, v1.UpdateGroupResponse]
-	deleteGroup          *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
-	assignRolesToGroup   *connect.Client[v1.AssignRolesToGroupRequest, v1.AssignRolesToGroupResponse]
-	removeRolesFromGroup *connect.Client[v1.RemoveRolesFromGroupRequest, v1.RemoveRolesFromGroupResponse]
+	getUser                *connect.Client[v1.GetUserRequest, v1.GetUserResponse]
+	listUsers              *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	createUser             *connect.Client[v1.CreateUserRequest, v1.CreateUserResponse]
+	updateUser             *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
+	deleteUser             *connect.Client[v1.DeleteUserRequest, v1.DeleteUserResponse]
+	setUserEnabled         *connect.Client[v1.SetUserEnabledRequest, v1.SetUserEnabledResponse]
+	setUserPassword        *connect.Client[v1.SetUserPasswordRequest, v1.SetUserPasswordResponse]
+	listUserSessions       *connect.Client[v1.ListUserSessionsRequest, v1.ListUserSessionsResponse]
+	revokeUserSession      *connect.Client[v1.RevokeUserSessionRequest, v1.RevokeUserSessionResponse]
+	getUserMfa             *connect.Client[v1.GetUserMfaRequest, v1.GetUserMfaResponse]
+	updateUserMfa          *connect.Client[v1.UpdateUserMfaRequest, v1.UpdateUserMfaResponse]
+	assignRolesToUser      *connect.Client[v1.AssignRolesToUserRequest, v1.AssignRolesToUserResponse]
+	removeRolesFromUser    *connect.Client[v1.RemoveRolesFromUserRequest, v1.RemoveRolesFromUserResponse]
+	addUserToGroups        *connect.Client[v1.AddUserToGroupsRequest, v1.AddUserToGroupsResponse]
+	removeUserFromGroups   *connect.Client[v1.RemoveUserFromGroupsRequest, v1.RemoveUserFromGroupsResponse]
+	getRole                *connect.Client[v1.GetRoleRequest, v1.GetRoleResponse]
+	listRoles              *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
+	createRole             *connect.Client[v1.CreateRoleRequest, v1.CreateRoleResponse]
+	updateRole             *connect.Client[v1.UpdateRoleRequest, v1.UpdateRoleResponse]
+	deleteRole             *connect.Client[v1.DeleteRoleRequest, v1.DeleteRoleResponse]
+	getGroup               *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
+	listGroups             *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
+	createGroup            *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
+	updateGroup            *connect.Client[v1.UpdateGroupRequest, v1.UpdateGroupResponse]
+	deleteGroup            *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
+	assignRolesToGroup     *connect.Client[v1.AssignRolesToGroupRequest, v1.AssignRolesToGroupResponse]
+	removeRolesFromGroup   *connect.Client[v1.RemoveRolesFromGroupRequest, v1.RemoveRolesFromGroupResponse]
+	getMyProfile           *connect.Client[v1.GetMyProfileRequest, v1.GetMyProfileResponse]
+	updateMyProfile        *connect.Client[v1.UpdateMyProfileRequest, v1.UpdateMyProfileResponse]
+	getMyProfileCompletion *connect.Client[v1.GetMyProfileCompletionRequest, v1.GetMyProfileCompletionResponse]
 }
 
 // GetUser calls charmmtech.identity.v1.IdentityService.GetUser.
@@ -487,6 +521,21 @@ func (c *identityServiceClient) RemoveRolesFromGroup(ctx context.Context, req *c
 	return c.removeRolesFromGroup.CallUnary(ctx, req)
 }
 
+// GetMyProfile calls charmmtech.identity.v1.IdentityService.GetMyProfile.
+func (c *identityServiceClient) GetMyProfile(ctx context.Context, req *connect.Request[v1.GetMyProfileRequest]) (*connect.Response[v1.GetMyProfileResponse], error) {
+	return c.getMyProfile.CallUnary(ctx, req)
+}
+
+// UpdateMyProfile calls charmmtech.identity.v1.IdentityService.UpdateMyProfile.
+func (c *identityServiceClient) UpdateMyProfile(ctx context.Context, req *connect.Request[v1.UpdateMyProfileRequest]) (*connect.Response[v1.UpdateMyProfileResponse], error) {
+	return c.updateMyProfile.CallUnary(ctx, req)
+}
+
+// GetMyProfileCompletion calls charmmtech.identity.v1.IdentityService.GetMyProfileCompletion.
+func (c *identityServiceClient) GetMyProfileCompletion(ctx context.Context, req *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error) {
+	return c.getMyProfileCompletion.CallUnary(ctx, req)
+}
+
 // IdentityServiceHandler is an implementation of the charmmtech.identity.v1.IdentityService
 // service.
 type IdentityServiceHandler interface {
@@ -517,6 +566,10 @@ type IdentityServiceHandler interface {
 	DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error)
 	AssignRolesToGroup(context.Context, *connect.Request[v1.AssignRolesToGroupRequest]) (*connect.Response[v1.AssignRolesToGroupResponse], error)
 	RemoveRolesFromGroup(context.Context, *connect.Request[v1.RemoveRolesFromGroupRequest]) (*connect.Response[v1.RemoveRolesFromGroupResponse], error)
+	// Self-service for the signed-in user (customers edit their own profile here).
+	GetMyProfile(context.Context, *connect.Request[v1.GetMyProfileRequest]) (*connect.Response[v1.GetMyProfileResponse], error)
+	UpdateMyProfile(context.Context, *connect.Request[v1.UpdateMyProfileRequest]) (*connect.Response[v1.UpdateMyProfileResponse], error)
+	GetMyProfileCompletion(context.Context, *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -688,6 +741,24 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("RemoveRolesFromGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceGetMyProfileHandler := connect.NewUnaryHandler(
+		IdentityServiceGetMyProfileProcedure,
+		svc.GetMyProfile,
+		connect.WithSchema(identityServiceMethods.ByName("GetMyProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceUpdateMyProfileHandler := connect.NewUnaryHandler(
+		IdentityServiceUpdateMyProfileProcedure,
+		svc.UpdateMyProfile,
+		connect.WithSchema(identityServiceMethods.ByName("UpdateMyProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceGetMyProfileCompletionHandler := connect.NewUnaryHandler(
+		IdentityServiceGetMyProfileCompletionProcedure,
+		svc.GetMyProfileCompletion,
+		connect.WithSchema(identityServiceMethods.ByName("GetMyProfileCompletion")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/charmmtech.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceGetUserProcedure:
@@ -744,6 +815,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceAssignRolesToGroupHandler.ServeHTTP(w, r)
 		case IdentityServiceRemoveRolesFromGroupProcedure:
 			identityServiceRemoveRolesFromGroupHandler.ServeHTTP(w, r)
+		case IdentityServiceGetMyProfileProcedure:
+			identityServiceGetMyProfileHandler.ServeHTTP(w, r)
+		case IdentityServiceUpdateMyProfileProcedure:
+			identityServiceUpdateMyProfileHandler.ServeHTTP(w, r)
+		case IdentityServiceGetMyProfileCompletionProcedure:
+			identityServiceGetMyProfileCompletionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -859,4 +936,16 @@ func (UnimplementedIdentityServiceHandler) AssignRolesToGroup(context.Context, *
 
 func (UnimplementedIdentityServiceHandler) RemoveRolesFromGroup(context.Context, *connect.Request[v1.RemoveRolesFromGroupRequest]) (*connect.Response[v1.RemoveRolesFromGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.RemoveRolesFromGroup is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetMyProfile(context.Context, *connect.Request[v1.GetMyProfileRequest]) (*connect.Response[v1.GetMyProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.GetMyProfile is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) UpdateMyProfile(context.Context, *connect.Request[v1.UpdateMyProfileRequest]) (*connect.Response[v1.UpdateMyProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.UpdateMyProfile is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetMyProfileCompletion(context.Context, *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.GetMyProfileCompletion is not implemented"))
 }

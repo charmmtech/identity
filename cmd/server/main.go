@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/validate"
 	"github.com/Nerzal/gocloak/v13"
 	"github.com/charmmtech/identity/gen/charmmtech/identity/v1/v1connect"
+	"github.com/charmmtech/identity/internal/authz"
 	"github.com/charmmtech/identity/internal/data/repositories"
 	"github.com/charmmtech/identity/internal/servers"
 	"github.com/charmmtech/identity/internal/services"
@@ -59,6 +60,7 @@ func main() {
 
 	goCloak := gocloak.NewClient(os.Getenv("KEYCLOAK.URL"))
 	repo := repositories.NewKeycloakIdentityRepository(goCloak)
+	repo = withUserReferences(repo)
 	service := services.NewIdentityService(repo)
 	server := servers.NewIdentityServer(service)
 
@@ -72,7 +74,7 @@ func main() {
 	loggingInterceptor := middleware.UnaryLoggingInterceptor()
 	authenticationInterceptor := middleware.UnaryTokenInterceptor()
 
-	interceptors := connect.WithInterceptors(authenticationInterceptor, validateInterceptor, loggingInterceptor)
+	interceptors := connect.WithInterceptors(authenticationInterceptor, authz.Interceptor(), validateInterceptor, loggingInterceptor)
 
 	path, handler := v1connect.NewIdentityServiceHandler(server, interceptors)
 	mux.Handle(path, middleware.CorsMiddleware(handler))

@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package charmmtech.identity.v1;
+
+option go_package = "github.com/charmmtech/identity/gen/charmmtech/identity/v1;identityv1";
+
+import "charmmtech/identity/v1/identity.proto";
+
+// Self-service: the caller's own profile. Any signed-in user; the user is taken from the token.
+
+message GetMyProfileRequest {}
+
+message GetMyProfileResponse {
+  User user = 1;
+  // Read from the user's attributes, for convenience.
+  string phone_number = 2;
+  // YYYY-MM-DD, or empty.
+  string date_of_birth = 3;
+  string country = 4;
+  string state = 5;
+}
+
+// Fields left out are not changed. An empty string clears the field.
+message UpdateMyProfileRequest {
+  optional string first_name = 1;
+  optional string last_name = 2;
+  // Changing the email marks it unverified.
+  optional string email = 3;
+  // YYYY-MM-DD.
+  optional string date_of_birth = 4;
+}
+
+message UpdateMyProfileResponse {
+  GetMyProfileResponse profile = 1;
+}
+
+// One step towards a complete profile.
+message ProfileCompletionItem {
+  // Stable key the app can map to a screen: phone, name, email, email_verified, date_of_birth, location.
+  string key = 1;
+  string label = 2;
+  // Short hint for what to do, shown while not done.
+  string hint = 3;
+  bool done = 4;
+  // Share of the 100 points this item is worth.
+  int32 weight = 5;
+}
+
+message GetMyProfileCompletionRequest {}
+
+message GetMyProfileCompletionResponse {
+  // 0 to 100: the weights of the done items.
+  int32 percent = 1;
+  repeated ProfileCompletionItem items = 2;
+  // The first item not done, if any (the app's "next step").
+  string next_key = 3;
+}

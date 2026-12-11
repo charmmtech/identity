@@ -37,6 +37,9 @@ message User {
   map<string, AttributeValues> attributes = 13;
   google.protobuf.Timestamp created_at = 14;
   repeated Group group_details = 15;
+  // Human-friendly sequential reference code, assigned by the identity service:
+  // USR- customers, AGT- agents, PTN- supplier/influencer accounts, STF- staff.
+  string reference = 90;
 }
 
 message AttributeValues {
