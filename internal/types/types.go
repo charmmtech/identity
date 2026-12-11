@@ -40,6 +40,18 @@ type IdentityRepository interface {
 
 	AssignRolesToGroup(context.Context, *identityv1.AssignRolesToGroupRequest) ([]*identityv1.Role, error)
 	RemoveRolesFromGroup(context.Context, *identityv1.RemoveRolesFromGroupRequest) ([]*identityv1.Role, error)
+
+	// UpdateOwnProfile changes only the fields set in change (self-service).
+	UpdateOwnProfile(ctx context.Context, userID string, change ProfileChange) (*identityv1.User, error)
+}
+
+// ProfileChange lists the fields a user may change on their own profile. Nil means unchanged;
+// an attribute set to "" is removed.
+type ProfileChange struct {
+	FirstName  *string
+	LastName   *string
+	Email      *string
+	Attributes map[string]string
 }
 
 type IdentityService interface {
@@ -70,4 +82,8 @@ type IdentityService interface {
 	DeleteGroup(context.Context, *connect.Request[identityv1.DeleteGroupRequest]) (*identityv1.DeleteGroupResponse, error)
 	AssignRolesToGroup(context.Context, *connect.Request[identityv1.AssignRolesToGroupRequest]) (*identityv1.AssignRolesToGroupResponse, error)
 	RemoveRolesFromGroup(context.Context, *connect.Request[identityv1.RemoveRolesFromGroupRequest]) (*identityv1.RemoveRolesFromGroupResponse, error)
+
+	GetMyProfile(context.Context, *connect.Request[identityv1.GetMyProfileRequest]) (*identityv1.GetMyProfileResponse, error)
+	UpdateMyProfile(context.Context, *connect.Request[identityv1.UpdateMyProfileRequest]) (*identityv1.UpdateMyProfileResponse, error)
+	GetMyProfileCompletion(context.Context, *connect.Request[identityv1.GetMyProfileCompletionRequest]) (*identityv1.GetMyProfileCompletionResponse, error)
 }

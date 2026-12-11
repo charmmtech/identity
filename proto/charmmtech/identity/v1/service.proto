@@ -3,6 +3,7 @@ syntax = "proto3";
 package charmmtech.identity.v1;
 
 import "charmmtech/identity/v1/identity.proto";
+import "charmmtech/identity/v1/profile.proto";
 
 option go_package = "github.com/charmmtech/identity/gen/charmmtech/identity/v1;identityv1";
 
@@ -36,4 +37,9 @@ service IdentityService {
   rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
   rpc AssignRolesToGroup(AssignRolesToGroupRequest) returns (AssignRolesToGroupResponse);
   rpc RemoveRolesFromGroup(RemoveRolesFromGroupRequest) returns (RemoveRolesFromGroupResponse);
+
+  // Self-service for the signed-in user (customers edit their own profile here).
+  rpc GetMyProfile(GetMyProfileRequest) returns (GetMyProfileResponse);
+  rpc UpdateMyProfile(UpdateMyProfileRequest) returns (UpdateMyProfileResponse);
+  rpc GetMyProfileCompletion(GetMyProfileCompletionRequest) returns (GetMyProfileCompletionResponse);
 }
