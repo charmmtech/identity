@@ -58,8 +58,8 @@ func TestPaginate(t *testing.T) {
 	}
 }
 
-// fakeKeycloak serves the admin endpoints usersMatching calls.
-func fakeKeycloak(t *testing.T) *httptest.Server {
+// fakeKeycloakServer serves the admin endpoints usersMatching calls.
+func fakeKeycloakServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	user := func(id string, full bool) map[string]any {
 		u := map[string]any{"id": id, "username": id}
@@ -97,7 +97,7 @@ func fakeKeycloak(t *testing.T) *httptest.Server {
 }
 
 func TestUsersMatching(t *testing.T) {
-	server := fakeKeycloak(t)
+	server := fakeKeycloakServer(t)
 	defer server.Close()
 	repository := &keycloakRepository{client: gocloak.NewClient(server.URL), realm: "test"}
 
@@ -121,7 +121,7 @@ func TestUsersMatching(t *testing.T) {
 }
 
 func TestUsersMatchingGroupsOnly(t *testing.T) {
-	server := fakeKeycloak(t)
+	server := fakeKeycloakServer(t)
 	defer server.Close()
 	repository := &keycloakRepository{client: gocloak.NewClient(server.URL), realm: "test"}
 
