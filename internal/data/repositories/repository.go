@@ -169,32 +169,6 @@ func (repository *keycloakRepository) SetUserPassword(ctx context.Context, req *
 	return repository.client.SetPassword(ctx, token, req.GetId(), repository.realm, req.GetPassword(), req.GetTemporary())
 }
 
-func (repository *keycloakRepository) ListUserSessions(ctx context.Context, userID string) ([]*identityv1.Session, error) {
-	token, err := repository.loginAdmin(ctx)
-	if err != nil {
-		return nil, repository.internal(err)
-	}
-
-	sessions, err := repository.client.GetUserSessions(ctx, token, repository.realm, userID)
-	if err != nil {
-		return nil, repository.internal(err)
-	}
-
-	resp := make([]*identityv1.Session, 0, len(sessions))
-	for _, session := range sessions {
-		resp = append(resp, utils.SessionFromKeycloak(session))
-	}
-	return resp, nil
-}
-
-func (repository *keycloakRepository) RevokeUserSession(ctx context.Context, req *identityv1.RevokeUserSessionRequest) error {
-	token, err := repository.loginAdmin(ctx)
-	if err != nil {
-		return repository.internal(err)
-	}
-	return repository.client.LogoutUserSession(ctx, token, repository.realm, req.GetSessionId())
-}
-
 func (repository *keycloakRepository) GetUserMfa(ctx context.Context, userID string) (*identityv1.MfaStatus, error) {
 	token, err := repository.loginAdmin(ctx)
 	if err != nil {

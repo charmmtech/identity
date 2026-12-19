@@ -144,7 +144,8 @@ func SessionFromKeycloak(session *gocloak.UserSessionRepresentation) *identityv1
 		resp.Clients = *session.Clients
 	}
 	if session.Start != nil && *session.Start > 0 {
-		resp.StartedAt = timestamppb.New(time.Unix(*session.Start, 0))
+		// Keycloak reports start and lastAccess in milliseconds.
+		resp.StartedAt = timestamppb.New(time.UnixMilli(*session.Start))
 	}
 	if session.LastAccess != nil && *session.LastAccess > 0 {
 		resp.LastAccessedAt = timestamppb.New(time.UnixMilli(*session.LastAccess))

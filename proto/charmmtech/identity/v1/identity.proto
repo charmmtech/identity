@@ -99,6 +99,15 @@ message Session {
   map<string, string> clients = 5;
   google.protobuf.Timestamp started_at = 6;
   google.protobuf.Timestamp last_accessed_at = 7;
+  // Device details the mobile apps send at sign-in (charmm-phone SPI session notes). Empty for
+  // browser sign-ins such as the console.
+  string device_id = 8;
+  string device_name = 9;
+  string os = 10;
+  string os_version = 11;
+  string app_version = 12;
+  // True for a refresh-token (offline_access) sign-in, which is how the apps stay signed in.
+  bool offline = 13;
 }
 
 message MfaStatus {
