@@ -777,8 +777,17 @@ type Session struct {
 	Clients        map[string]string      `protobuf:"bytes,5,rep,name=clients,proto3" json:"clients,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	StartedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	LastAccessedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_accessed_at,json=lastAccessedAt,proto3" json:"last_accessed_at,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Device details the mobile apps send at sign-in (charmm-phone SPI session notes). Empty for
+	// browser sign-ins such as the console.
+	DeviceId   string `protobuf:"bytes,8,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	DeviceName string `protobuf:"bytes,9,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	Os         string `protobuf:"bytes,10,opt,name=os,proto3" json:"os,omitempty"`
+	OsVersion  string `protobuf:"bytes,11,opt,name=os_version,json=osVersion,proto3" json:"os_version,omitempty"`
+	AppVersion string `protobuf:"bytes,12,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
+	// True for a refresh-token (offline_access) sign-in, which is how the apps stay signed in.
+	Offline       bool `protobuf:"varint,13,opt,name=offline,proto3" json:"offline,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -858,6 +867,48 @@ func (x *Session) GetLastAccessedAt() *timestamppb.Timestamp {
 		return x.LastAccessedAt
 	}
 	return nil
+}
+
+func (x *Session) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *Session) GetDeviceName() string {
+	if x != nil {
+		return x.DeviceName
+	}
+	return ""
+}
+
+func (x *Session) GetOs() string {
+	if x != nil {
+		return x.Os
+	}
+	return ""
+}
+
+func (x *Session) GetOsVersion() string {
+	if x != nil {
+		return x.OsVersion
+	}
+	return ""
+}
+
+func (x *Session) GetAppVersion() string {
+	if x != nil {
+		return x.AppVersion
+	}
+	return ""
+}
+
+func (x *Session) GetOffline() bool {
+	if x != nil {
+		return x.Offline
+	}
+	return false
 }
 
 type MfaStatus struct {
@@ -3508,7 +3559,7 @@ var File_charmmtech_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"%charmmtech/identity/v1/identity.proto\x12\x16charmmtech.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!charmmtech/common/v1/common.proto\"\x86\x01\n" +
+	"%charmmtech/identity/v1/identity.proto\x12\x16charmmtech.identity.v1\x1a!charmmtech/common/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x86\x01\n" +
 	"\vProviderRef\x12@\n" +
 	"\x04type\x18\x01 \x01(\x0e2,.charmmtech.identity.v1.IdentityProviderTypeR\x04type\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
@@ -3605,7 +3656,7 @@ const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"attributes\x1af\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12=\n" +
-	"\x05value\x18\x02 \x01(\v2'.charmmtech.identity.v1.AttributeValuesR\x05value:\x028\x01\"\xf2\x02\n" +
+	"\x05value\x18\x02 \x01(\v2'.charmmtech.identity.v1.AttributeValuesR\x05value:\x028\x01\"\x9a\x04\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1a\n" +
@@ -3615,7 +3666,17 @@ const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"\aclients\x18\x05 \x03(\v2,.charmmtech.identity.v1.Session.ClientsEntryR\aclients\x129\n" +
 	"\n" +
 	"started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12D\n" +
-	"\x10last_accessed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0elastAccessedAt\x1a:\n" +
+	"\x10last_accessed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0elastAccessedAt\x12\x1b\n" +
+	"\tdevice_id\x18\b \x01(\tR\bdeviceId\x12\x1f\n" +
+	"\vdevice_name\x18\t \x01(\tR\n" +
+	"deviceName\x12\x0e\n" +
+	"\x02os\x18\n" +
+	" \x01(\tR\x02os\x12\x1d\n" +
+	"\n" +
+	"os_version\x18\v \x01(\tR\tosVersion\x12\x1f\n" +
+	"\vapp_version\x18\f \x01(\tR\n" +
+	"appVersion\x12\x18\n" +
+	"\aoffline\x18\r \x01(\bR\aoffline\x1a:\n" +
 	"\fClientsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc0\x01\n" +
