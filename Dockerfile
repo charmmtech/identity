@@ -29,7 +29,7 @@ RUN --mount=type=secret,id=buf_token \
 # Copy source code
 COPY . .
 
-RUN CGO_ENABLED=1 GOOS=linux go build -a -installsuffix cgo -o main cmd/server/main.go
+RUN CGO_ENABLED=1 GOOS=linux go build -a -installsuffix cgo -o main ./cmd/server
 
 # --- Final Stage ---
 FROM alpine:latest
