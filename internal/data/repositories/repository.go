@@ -2,7 +2,9 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
@@ -35,10 +37,18 @@ func (repository *keycloakRepository) GetUser(ctx context.Context, userID string
 
 	kcUser, err := repository.client.GetUserByID(ctx, token, repository.realm, userID)
 	if err != nil {
-		return nil, repository.internal(err)
+		return nil, repository.userLookupError(err)
 	}
 
 	return repository.hydrateUser(ctx, token, kcUser, true, true)
+}
+
+func (repository *keycloakRepository) userLookupError(err error) error {
+	var apiErr *gocloak.APIError
+	if errors.As(err, &apiErr) && apiErr.Code == http.StatusNotFound {
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("user not found"))
+	}
+	return repository.internal(err)
 }
 
 func (repository *keycloakRepository) ListUsers(ctx context.Context, req *identityv1.ListUsersRequest) ([]*identityv1.User, error) {
