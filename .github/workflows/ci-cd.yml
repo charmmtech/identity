@@ -139,7 +139,7 @@ jobs:
           declare -A env_map
 
           # Shared secrets
-          for secret in app auth keycloak error; do
+          for secret in app db auth keycloak error; do
             echo "👮 Fetching shared secret: $secret"
             VARS=$(vault kv get -format=json "secret/prod/shared/$secret" |
               jq -r '.data.data | to_entries | .[] | "\(.key)=\(.value)"')
@@ -149,7 +149,7 @@ jobs:
           done
 
           # Service secrets
-          for key in app keycloak; do
+          for key in app db keycloak; do
             echo "👮 Fetching service secret: $SERVICE/$key"
             VARS=$(vault kv get -format=json "secret/prod/services/$SERVICE/$key" |
               jq -r '.data.data | to_entries | .[] | "\(.key)=\(.value)"')
