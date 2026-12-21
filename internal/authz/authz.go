@@ -47,6 +47,9 @@ var (
 	read = Rule{Roles: staff, ServiceAccounts: true}
 	// Changing someone's account: country managers (HR) and Root.
 	manageUsers = Rule{Roles: []string{RoleCountryManager}, ServiceAccounts: true}
+	// Campaign managers can onboard and approve agents. Decide further limits each request to
+	// agent accounts and the Agent realm role.
+	manageAgents = Rule{Roles: []string{RoleCountryManager, RoleCampaignManager}, ServiceAccounts: true}
 	// Defining roles and groups: Root only.
 	rootOnly = Rule{}
 	// The caller's own profile.
@@ -64,14 +67,14 @@ var Policy = map[string]Rule{
 	"GetGroup":         read,
 	"ListGroups":       read,
 
-	"CreateUser":           manageUsers,
-	"UpdateUser":           manageUsers,
+	"CreateUser":           manageAgents,
+	"UpdateUser":           manageAgents,
 	"DeleteUser":           manageUsers,
 	"SetUserEnabled":       manageUsers,
 	"SetUserPassword":      manageUsers,
 	"RevokeUserSession":    manageUsers,
 	"UpdateUserMfa":        manageUsers,
-	"AssignRolesToUser":    manageUsers,
+	"AssignRolesToUser":    manageAgents,
 	"RemoveRolesFromUser":  manageUsers,
 	"AddUserToGroups":      manageUsers,
 	"RemoveUserFromGroups": manageUsers,
@@ -127,11 +130,36 @@ func Decide(procedure string, caller Caller, msg any) error {
 		}
 		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("this needs one of these roles: %s", strings.Join(rule.Roles, ", ")))
 	}
+	if caller.has(RoleCampaignManager) {
+		switch req := msg.(type) {
+		case *identityv1.CreateUserRequest:
+			if !isAgentAttributes(req.GetUser().GetAttributes()) {
+				return connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only create agent accounts"))
+			}
+		case *identityv1.UpdateUserRequest:
+			if !isAgentAttributes(req.GetUser().GetAttributes()) {
+				return connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only update agent accounts"))
+			}
+		case *identityv1.AssignRolesToUserRequest:
+			if len(req.GetRoleNames()) != 1 || req.GetRoleNames()[0] != "Agent" {
+				return connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only assign the Agent role"))
+			}
+		}
+	}
 	// Only Root hands out Root.
 	if req, ok := msg.(*identityv1.AssignRolesToUserRequest); ok && slices.Contains(req.GetRoleNames(), RoleRoot) {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("only a super admin can grant the Root role"))
 	}
 	return nil
+}
+
+func isAgentAttributes(attributes map[string]*identityv1.AttributeValues) bool {
+	for _, key := range []string{"partner_type", "partnerType"} {
+		if values := attributes[key].GetValues(); len(values) > 0 && strings.EqualFold(values[0], "agent") {
+			return true
+		}
+	}
+	return false
 }
 
 // Interceptor enforces Policy. It must run after the token interceptor, which puts the claims in

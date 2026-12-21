@@ -2,10 +2,13 @@ package services
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/identity/internal/types"
+	"github.com/charmmtech/nextools"
 )
 
 type identityService struct {
@@ -37,6 +40,15 @@ func (service *identityService) CreateUser(ctx context.Context, req *connect.Req
 }
 
 func (service *identityService) UpdateUser(ctx context.Context, req *connect.Request[identityv1.UpdateUserRequest]) (*identityv1.UpdateUserResponse, error) {
+	if campaignManager(ctx) {
+		target, err := service.repository.GetUser(ctx, req.Msg.GetId())
+		if err != nil {
+			return nil, err
+		}
+		if !isAgentAccount(target) {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only update agent accounts"))
+		}
+	}
 	user, err := service.repository.UpdateUser(ctx, req.Msg)
 	if err != nil {
 		return nil, err
@@ -98,11 +110,35 @@ func (service *identityService) UpdateUserMfa(ctx context.Context, req *connect.
 }
 
 func (service *identityService) AssignRolesToUser(ctx context.Context, req *connect.Request[identityv1.AssignRolesToUserRequest]) (*identityv1.AssignRolesToUserResponse, error) {
+	if campaignManager(ctx) {
+		target, err := service.repository.GetUser(ctx, req.Msg.GetUserId())
+		if err != nil {
+			return nil, err
+		}
+		if !isAgentAccount(target) {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only assign roles to agent accounts"))
+		}
+	}
 	roles, err := service.repository.AssignRolesToUser(ctx, req.Msg)
 	if err != nil {
 		return nil, err
 	}
 	return &identityv1.AssignRolesToUserResponse{Roles: roles}, nil
+}
+
+func campaignManager(ctx context.Context) bool {
+	claims, _ := ctx.Value(nextools.ContextKeyUser).(*nextools.Claims)
+	return claims != nil && claims.HasRole("Campaign Manager")
+}
+
+func isAgentAccount(user *identityv1.User) bool {
+	if user == nil {
+		return false
+	}
+	if containsRole(user.GetRoles(), "Agent") {
+		return true
+	}
+	return strings.EqualFold(userAttribute(user, "partner_type"), "agent") || strings.EqualFold(userAttribute(user, "partnerType"), "agent")
 }
 
 func (service *identityService) RemoveRolesFromUser(ctx context.Context, req *connect.Request[identityv1.RemoveRolesFromUserRequest]) (*identityv1.RemoveRolesFromUserResponse, error) {
