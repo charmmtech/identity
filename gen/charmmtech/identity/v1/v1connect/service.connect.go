@@ -121,6 +121,15 @@ const (
 	// IdentityServiceGetMyProfileCompletionProcedure is the fully-qualified name of the
 	// IdentityService's GetMyProfileCompletion RPC.
 	IdentityServiceGetMyProfileCompletionProcedure = "/charmmtech.identity.v1.IdentityService/GetMyProfileCompletion"
+	// IdentityServiceFindUserByPhoneProcedure is the fully-qualified name of the IdentityService's
+	// FindUserByPhone RPC.
+	IdentityServiceFindUserByPhoneProcedure = "/charmmtech.identity.v1.IdentityService/FindUserByPhone"
+	// IdentityServiceMarkUserOnboardedByAgentProcedure is the fully-qualified name of the
+	// IdentityService's MarkUserOnboardedByAgent RPC.
+	IdentityServiceMarkUserOnboardedByAgentProcedure = "/charmmtech.identity.v1.IdentityService/MarkUserOnboardedByAgent"
+	// IdentityServiceListMyOnboardedUsersProcedure is the fully-qualified name of the IdentityService's
+	// ListMyOnboardedUsers RPC.
+	IdentityServiceListMyOnboardedUsersProcedure = "/charmmtech.identity.v1.IdentityService/ListMyOnboardedUsers"
 )
 
 // IdentityServiceClient is a client for the charmmtech.identity.v1.IdentityService service.
@@ -156,6 +165,11 @@ type IdentityServiceClient interface {
 	GetMyProfile(context.Context, *connect.Request[v1.GetMyProfileRequest]) (*connect.Response[v1.GetMyProfileResponse], error)
 	UpdateMyProfile(context.Context, *connect.Request[v1.UpdateMyProfileRequest]) (*connect.Response[v1.UpdateMyProfileResponse], error)
 	GetMyProfileCompletion(context.Context, *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error)
+	// Agent-only customer discovery and attribution. OTP delivery and verification
+	// use the existing Charmm phone sign-up endpoints in the app.
+	FindUserByPhone(context.Context, *connect.Request[v1.FindUserByPhoneRequest]) (*connect.Response[v1.FindUserByPhoneResponse], error)
+	MarkUserOnboardedByAgent(context.Context, *connect.Request[v1.MarkUserOnboardedByAgentRequest]) (*connect.Response[v1.MarkUserOnboardedByAgentResponse], error)
+	ListMyOnboardedUsers(context.Context, *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the charmmtech.identity.v1.IdentityService
@@ -349,41 +363,62 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("GetMyProfileCompletion")),
 			connect.WithClientOptions(opts...),
 		),
+		findUserByPhone: connect.NewClient[v1.FindUserByPhoneRequest, v1.FindUserByPhoneResponse](
+			httpClient,
+			baseURL+IdentityServiceFindUserByPhoneProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("FindUserByPhone")),
+			connect.WithClientOptions(opts...),
+		),
+		markUserOnboardedByAgent: connect.NewClient[v1.MarkUserOnboardedByAgentRequest, v1.MarkUserOnboardedByAgentResponse](
+			httpClient,
+			baseURL+IdentityServiceMarkUserOnboardedByAgentProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("MarkUserOnboardedByAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		listMyOnboardedUsers: connect.NewClient[v1.ListMyOnboardedUsersRequest, v1.ListMyOnboardedUsersResponse](
+			httpClient,
+			baseURL+IdentityServiceListMyOnboardedUsersProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ListMyOnboardedUsers")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // identityServiceClient implements IdentityServiceClient.
 type identityServiceClient struct {
-	getUser                *connect.Client[v1.GetUserRequest, v1.GetUserResponse]
-	listUsers              *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	createUser             *connect.Client[v1.CreateUserRequest, v1.CreateUserResponse]
-	updateUser             *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
-	deleteUser             *connect.Client[v1.DeleteUserRequest, v1.DeleteUserResponse]
-	setUserEnabled         *connect.Client[v1.SetUserEnabledRequest, v1.SetUserEnabledResponse]
-	setUserPassword        *connect.Client[v1.SetUserPasswordRequest, v1.SetUserPasswordResponse]
-	listUserSessions       *connect.Client[v1.ListUserSessionsRequest, v1.ListUserSessionsResponse]
-	revokeUserSession      *connect.Client[v1.RevokeUserSessionRequest, v1.RevokeUserSessionResponse]
-	getUserMfa             *connect.Client[v1.GetUserMfaRequest, v1.GetUserMfaResponse]
-	updateUserMfa          *connect.Client[v1.UpdateUserMfaRequest, v1.UpdateUserMfaResponse]
-	assignRolesToUser      *connect.Client[v1.AssignRolesToUserRequest, v1.AssignRolesToUserResponse]
-	removeRolesFromUser    *connect.Client[v1.RemoveRolesFromUserRequest, v1.RemoveRolesFromUserResponse]
-	addUserToGroups        *connect.Client[v1.AddUserToGroupsRequest, v1.AddUserToGroupsResponse]
-	removeUserFromGroups   *connect.Client[v1.RemoveUserFromGroupsRequest, v1.RemoveUserFromGroupsResponse]
-	getRole                *connect.Client[v1.GetRoleRequest, v1.GetRoleResponse]
-	listRoles              *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
-	createRole             *connect.Client[v1.CreateRoleRequest, v1.CreateRoleResponse]
-	updateRole             *connect.Client[v1.UpdateRoleRequest, v1.UpdateRoleResponse]
-	deleteRole             *connect.Client[v1.DeleteRoleRequest, v1.DeleteRoleResponse]
-	getGroup               *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
-	listGroups             *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
-	createGroup            *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
-	updateGroup            *connect.Client[v1.UpdateGroupRequest, v1.UpdateGroupResponse]
-	deleteGroup            *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
-	assignRolesToGroup     *connect.Client[v1.AssignRolesToGroupRequest, v1.AssignRolesToGroupResponse]
-	removeRolesFromGroup   *connect.Client[v1.RemoveRolesFromGroupRequest, v1.RemoveRolesFromGroupResponse]
-	getMyProfile           *connect.Client[v1.GetMyProfileRequest, v1.GetMyProfileResponse]
-	updateMyProfile        *connect.Client[v1.UpdateMyProfileRequest, v1.UpdateMyProfileResponse]
-	getMyProfileCompletion *connect.Client[v1.GetMyProfileCompletionRequest, v1.GetMyProfileCompletionResponse]
+	getUser                  *connect.Client[v1.GetUserRequest, v1.GetUserResponse]
+	listUsers                *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	createUser               *connect.Client[v1.CreateUserRequest, v1.CreateUserResponse]
+	updateUser               *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
+	deleteUser               *connect.Client[v1.DeleteUserRequest, v1.DeleteUserResponse]
+	setUserEnabled           *connect.Client[v1.SetUserEnabledRequest, v1.SetUserEnabledResponse]
+	setUserPassword          *connect.Client[v1.SetUserPasswordRequest, v1.SetUserPasswordResponse]
+	listUserSessions         *connect.Client[v1.ListUserSessionsRequest, v1.ListUserSessionsResponse]
+	revokeUserSession        *connect.Client[v1.RevokeUserSessionRequest, v1.RevokeUserSessionResponse]
+	getUserMfa               *connect.Client[v1.GetUserMfaRequest, v1.GetUserMfaResponse]
+	updateUserMfa            *connect.Client[v1.UpdateUserMfaRequest, v1.UpdateUserMfaResponse]
+	assignRolesToUser        *connect.Client[v1.AssignRolesToUserRequest, v1.AssignRolesToUserResponse]
+	removeRolesFromUser      *connect.Client[v1.RemoveRolesFromUserRequest, v1.RemoveRolesFromUserResponse]
+	addUserToGroups          *connect.Client[v1.AddUserToGroupsRequest, v1.AddUserToGroupsResponse]
+	removeUserFromGroups     *connect.Client[v1.RemoveUserFromGroupsRequest, v1.RemoveUserFromGroupsResponse]
+	getRole                  *connect.Client[v1.GetRoleRequest, v1.GetRoleResponse]
+	listRoles                *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
+	createRole               *connect.Client[v1.CreateRoleRequest, v1.CreateRoleResponse]
+	updateRole               *connect.Client[v1.UpdateRoleRequest, v1.UpdateRoleResponse]
+	deleteRole               *connect.Client[v1.DeleteRoleRequest, v1.DeleteRoleResponse]
+	getGroup                 *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
+	listGroups               *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
+	createGroup              *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
+	updateGroup              *connect.Client[v1.UpdateGroupRequest, v1.UpdateGroupResponse]
+	deleteGroup              *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
+	assignRolesToGroup       *connect.Client[v1.AssignRolesToGroupRequest, v1.AssignRolesToGroupResponse]
+	removeRolesFromGroup     *connect.Client[v1.RemoveRolesFromGroupRequest, v1.RemoveRolesFromGroupResponse]
+	getMyProfile             *connect.Client[v1.GetMyProfileRequest, v1.GetMyProfileResponse]
+	updateMyProfile          *connect.Client[v1.UpdateMyProfileRequest, v1.UpdateMyProfileResponse]
+	getMyProfileCompletion   *connect.Client[v1.GetMyProfileCompletionRequest, v1.GetMyProfileCompletionResponse]
+	findUserByPhone          *connect.Client[v1.FindUserByPhoneRequest, v1.FindUserByPhoneResponse]
+	markUserOnboardedByAgent *connect.Client[v1.MarkUserOnboardedByAgentRequest, v1.MarkUserOnboardedByAgentResponse]
+	listMyOnboardedUsers     *connect.Client[v1.ListMyOnboardedUsersRequest, v1.ListMyOnboardedUsersResponse]
 }
 
 // GetUser calls charmmtech.identity.v1.IdentityService.GetUser.
@@ -536,6 +571,21 @@ func (c *identityServiceClient) GetMyProfileCompletion(ctx context.Context, req 
 	return c.getMyProfileCompletion.CallUnary(ctx, req)
 }
 
+// FindUserByPhone calls charmmtech.identity.v1.IdentityService.FindUserByPhone.
+func (c *identityServiceClient) FindUserByPhone(ctx context.Context, req *connect.Request[v1.FindUserByPhoneRequest]) (*connect.Response[v1.FindUserByPhoneResponse], error) {
+	return c.findUserByPhone.CallUnary(ctx, req)
+}
+
+// MarkUserOnboardedByAgent calls charmmtech.identity.v1.IdentityService.MarkUserOnboardedByAgent.
+func (c *identityServiceClient) MarkUserOnboardedByAgent(ctx context.Context, req *connect.Request[v1.MarkUserOnboardedByAgentRequest]) (*connect.Response[v1.MarkUserOnboardedByAgentResponse], error) {
+	return c.markUserOnboardedByAgent.CallUnary(ctx, req)
+}
+
+// ListMyOnboardedUsers calls charmmtech.identity.v1.IdentityService.ListMyOnboardedUsers.
+func (c *identityServiceClient) ListMyOnboardedUsers(ctx context.Context, req *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error) {
+	return c.listMyOnboardedUsers.CallUnary(ctx, req)
+}
+
 // IdentityServiceHandler is an implementation of the charmmtech.identity.v1.IdentityService
 // service.
 type IdentityServiceHandler interface {
@@ -570,6 +620,11 @@ type IdentityServiceHandler interface {
 	GetMyProfile(context.Context, *connect.Request[v1.GetMyProfileRequest]) (*connect.Response[v1.GetMyProfileResponse], error)
 	UpdateMyProfile(context.Context, *connect.Request[v1.UpdateMyProfileRequest]) (*connect.Response[v1.UpdateMyProfileResponse], error)
 	GetMyProfileCompletion(context.Context, *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error)
+	// Agent-only customer discovery and attribution. OTP delivery and verification
+	// use the existing Charmm phone sign-up endpoints in the app.
+	FindUserByPhone(context.Context, *connect.Request[v1.FindUserByPhoneRequest]) (*connect.Response[v1.FindUserByPhoneResponse], error)
+	MarkUserOnboardedByAgent(context.Context, *connect.Request[v1.MarkUserOnboardedByAgentRequest]) (*connect.Response[v1.MarkUserOnboardedByAgentResponse], error)
+	ListMyOnboardedUsers(context.Context, *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -759,6 +814,24 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("GetMyProfileCompletion")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceFindUserByPhoneHandler := connect.NewUnaryHandler(
+		IdentityServiceFindUserByPhoneProcedure,
+		svc.FindUserByPhone,
+		connect.WithSchema(identityServiceMethods.ByName("FindUserByPhone")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceMarkUserOnboardedByAgentHandler := connect.NewUnaryHandler(
+		IdentityServiceMarkUserOnboardedByAgentProcedure,
+		svc.MarkUserOnboardedByAgent,
+		connect.WithSchema(identityServiceMethods.ByName("MarkUserOnboardedByAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceListMyOnboardedUsersHandler := connect.NewUnaryHandler(
+		IdentityServiceListMyOnboardedUsersProcedure,
+		svc.ListMyOnboardedUsers,
+		connect.WithSchema(identityServiceMethods.ByName("ListMyOnboardedUsers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/charmmtech.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceGetUserProcedure:
@@ -821,6 +894,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceUpdateMyProfileHandler.ServeHTTP(w, r)
 		case IdentityServiceGetMyProfileCompletionProcedure:
 			identityServiceGetMyProfileCompletionHandler.ServeHTTP(w, r)
+		case IdentityServiceFindUserByPhoneProcedure:
+			identityServiceFindUserByPhoneHandler.ServeHTTP(w, r)
+		case IdentityServiceMarkUserOnboardedByAgentProcedure:
+			identityServiceMarkUserOnboardedByAgentHandler.ServeHTTP(w, r)
+		case IdentityServiceListMyOnboardedUsersProcedure:
+			identityServiceListMyOnboardedUsersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -948,4 +1027,16 @@ func (UnimplementedIdentityServiceHandler) UpdateMyProfile(context.Context, *con
 
 func (UnimplementedIdentityServiceHandler) GetMyProfileCompletion(context.Context, *connect.Request[v1.GetMyProfileCompletionRequest]) (*connect.Response[v1.GetMyProfileCompletionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.GetMyProfileCompletion is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) FindUserByPhone(context.Context, *connect.Request[v1.FindUserByPhoneRequest]) (*connect.Response[v1.FindUserByPhoneResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.FindUserByPhone is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) MarkUserOnboardedByAgent(context.Context, *connect.Request[v1.MarkUserOnboardedByAgentRequest]) (*connect.Response[v1.MarkUserOnboardedByAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.MarkUserOnboardedByAgent is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) ListMyOnboardedUsers(context.Context, *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.ListMyOnboardedUsers is not implemented"))
 }
