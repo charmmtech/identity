@@ -2,11 +2,14 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	commonv1 "buf.build/gen/go/charmmtech/common/protocolbuffers/go/charmmtech/common/v1"
 	"connectrpc.com/connect"
@@ -22,6 +25,40 @@ type keycloakRepository struct {
 	clientID     string
 	clientSecret string
 	realm        string
+}
+
+// VerifyUserAccessToken asks Keycloak's userinfo endpoint to validate the customer's OTP token.
+// It returns the token subject without storing or logging the credential.
+func (repository *keycloakRepository) VerifyUserAccessToken(ctx context.Context, accessToken string) (string, error) {
+	accessToken = strings.TrimSpace(strings.TrimPrefix(accessToken, "Bearer "))
+	if accessToken == "" {
+		return "", fmt.Errorf("customer access token is required")
+	}
+	endpoint := strings.TrimRight(repository.baseURL, "/") + "/realms/" + url.PathEscape(repository.realm) + "/protocol/openid-connect/userinfo"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("customer access token is invalid")
+	}
+	var result struct {
+		Subject string `json:"sub"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", err
+	}
+	if result.Subject == "" {
+		return "", fmt.Errorf("customer token has no subject")
+	}
+	return result.Subject, nil
 }
 
 const (

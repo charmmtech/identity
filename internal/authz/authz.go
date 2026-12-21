@@ -39,7 +39,8 @@ type Rule struct {
 }
 
 var (
-	staff = []string{RoleCountryManager, RoleCampaignManager}
+	staff     = []string{RoleCountryManager, RoleCampaignManager}
+	agentOnly = Rule{Roles: []string{"Agent"}}
 
 	// Reads of accounts, roles and groups: the console's staff pages (users, employees,
 	// supplier creation) and other services.
@@ -84,9 +85,12 @@ var Policy = map[string]Rule{
 	"AssignRolesToGroup":   rootOnly,
 	"RemoveRolesFromGroup": rootOnly,
 
-	"GetMyProfile":           self,
-	"UpdateMyProfile":        self,
-	"GetMyProfileCompletion": self,
+	"GetMyProfile":             self,
+	"UpdateMyProfile":          self,
+	"GetMyProfileCompletion":   self,
+	"FindUserByPhone":          agentOnly,
+	"MarkUserOnboardedByAgent": agentOnly,
+	"ListMyOnboardedUsers":     agentOnly,
 }
 
 // Caller is what the policy needs to know about whoever is calling.

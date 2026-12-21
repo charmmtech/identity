@@ -21,6 +21,30 @@ func (server *identityServer) GetUser(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(resp), nil
 }
 
+func (server *identityServer) FindUserByPhone(ctx context.Context, req *connect.Request[identityv1.FindUserByPhoneRequest]) (*connect.Response[identityv1.FindUserByPhoneResponse], error) {
+	resp, err := server.service.FindUserByPhone(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (server *identityServer) MarkUserOnboardedByAgent(ctx context.Context, req *connect.Request[identityv1.MarkUserOnboardedByAgentRequest]) (*connect.Response[identityv1.MarkUserOnboardedByAgentResponse], error) {
+	resp, err := server.service.MarkUserOnboardedByAgent(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (server *identityServer) ListMyOnboardedUsers(ctx context.Context, req *connect.Request[identityv1.ListMyOnboardedUsersRequest]) (*connect.Response[identityv1.ListMyOnboardedUsersResponse], error) {
+	resp, err := server.service.ListMyOnboardedUsers(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(resp), nil
+}
+
 func (server *identityServer) ListUsers(ctx context.Context, req *connect.Request[identityv1.ListUsersRequest]) (*connect.Response[identityv1.ListUsersResponse], error) {
 	resp, err := server.service.ListUsers(ctx, req)
 	if err != nil {

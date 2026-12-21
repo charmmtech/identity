@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package charmmtech.identity.v1;
+
+import "buf/validate/validate.proto";
+import "charmmtech/common/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+message AgentUserSummary {
+  string id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string phone_e164 = 4;
+  string reference = 5;
+  bool verified = 6;
+  google.protobuf.Timestamp joined_at = 7;
+  bool onboarded_by_me = 8;
+  google.protobuf.Timestamp onboarded_at = 9;
+}
+
+message FindUserByPhoneRequest {
+  string phone_e164 = 1 [(buf.validate.field).string = {min_len: 8, max_len: 16, pattern: "^\\+[1-9][0-9]{7,14}$"}];
+}
+message FindUserByPhoneResponse {
+  AgentUserSummary user = 1;
+}
+
+message MarkUserOnboardedByAgentRequest {
+  string user_id = 1 [(buf.validate.field).required = true];
+  // Customer access token obtained after the customer completes phone OTP verification.
+  string customer_access_token = 2 [(buf.validate.field).required = true];
+}
+message MarkUserOnboardedByAgentResponse {
+  AgentUserSummary user = 1;
+}
+
+message ListMyOnboardedUsersRequest {
+  charmmtech.common.v1.PageRequest pagination = 1;
+  // VERIFIED or PENDING. Empty returns both.
+  string status = 2;
+}
+message ListMyOnboardedUsersResponse {
+  repeated AgentUserSummary users = 1;
+  charmmtech.common.v1.PageResponse pagination = 2;
+}
