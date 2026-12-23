@@ -45,6 +45,14 @@ func (server *identityServer) ListMyOnboardedUsers(ctx context.Context, req *con
 	return connect.NewResponse(resp), nil
 }
 
+func (server *identityServer) GetAgentOnboardingLeaderboard(ctx context.Context, req *connect.Request[identityv1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[identityv1.GetAgentOnboardingLeaderboardResponse], error) {
+	resp, err := server.service.GetAgentOnboardingLeaderboard(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(resp), nil
+}
+
 func (server *identityServer) ListUsers(ctx context.Context, req *connect.Request[identityv1.ListUsersRequest]) (*connect.Response[identityv1.ListUsersResponse], error) {
 	resp, err := server.service.ListUsers(ctx, req)
 	if err != nil {
