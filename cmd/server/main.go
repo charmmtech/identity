@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"buf.build/gen/go/charmmtech/partners/connectrpc/go/charmmtech/partners/v1/partnersv1connect"
 	"connectrpc.com/connect"
 	"connectrpc.com/grpchealth"
 	"connectrpc.com/grpcreflect"
@@ -61,7 +62,13 @@ func main() {
 	goCloak := gocloak.NewClient(os.Getenv("KEYCLOAK.URL"))
 	repo := repositories.NewKeycloakIdentityRepository(goCloak)
 	repo = withUserReferences(repo)
-	service := services.NewIdentityService(repo)
+	partnersURL := os.Getenv("PARTNERS.URL")
+	if partnersURL == "" {
+		// The partners container's address on the shared Docker network.
+		partnersURL = "http://partners:8080"
+	}
+	partnersClient := partnersv1connect.NewPartnerServiceClient(cfg.HttpClient(), partnersURL)
+	service := services.NewIdentityService(repo, services.NewPartnersAgentApprover(partnersClient))
 	server := servers.NewIdentityServer(service)
 
 	mux := http.NewServeMux()

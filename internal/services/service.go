@@ -13,6 +13,7 @@ import (
 
 type identityService struct {
 	repository types.IdentityRepository
+	agents     AgentApprover
 }
 
 func (service *identityService) GetUser(ctx context.Context, req *connect.Request[identityv1.GetUserRequest]) (*identityv1.GetUserResponse, error) {
@@ -259,6 +260,6 @@ func (service *identityService) RemoveRolesFromGroup(ctx context.Context, req *c
 	return &identityv1.RemoveRolesFromGroupResponse{Roles: roles}, nil
 }
 
-func NewIdentityService(repo types.IdentityRepository) types.IdentityService {
-	return &identityService{repository: repo}
+func NewIdentityService(repo types.IdentityRepository, agents AgentApprover) types.IdentityService {
+	return &identityService{repository: repo, agents: agents}
 }
