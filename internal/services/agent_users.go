@@ -85,6 +85,12 @@ func hasPhone(user *identityv1.User, forms []string) bool {
 	return false
 }
 
+// phoneVerified reports whether the customer proved the number with a code: phone sign-up and
+// sign-in set phoneNumberVerified. A disabled account is never verified.
+func phoneVerified(user *identityv1.User) bool {
+	return user.GetEnabled() && strings.EqualFold(userAttribute(user, "phoneNumberVerified"), "true")
+}
+
 // userPhone is the account's number in E.164.
 func userPhone(user *identityv1.User) string {
 	for _, name := range phoneAttributes {
@@ -114,7 +120,7 @@ func summaryForAgent(user *identityv1.User, agentID string) *identityv1.AgentUse
 	}
 	result := &identityv1.AgentUserSummary{
 		Id: user.GetId(), FirstName: user.GetFirstName(), LastName: user.GetLastName(),
-		PhoneE164: phone, Reference: user.GetReference(), Verified: user.GetEnabled(),
+		PhoneE164: phone, Reference: user.GetReference(), Verified: phoneVerified(user),
 		JoinedAt: joined, OnboardedByMe: userAttribute(user, onboardedByAgentAttribute) == agentID,
 	}
 	if parsed != nil {

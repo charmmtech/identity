@@ -108,3 +108,22 @@ func TestUserReferences(t *testing.T) {
 		t.Fatalf("second backfill: %d %v", n, err)
 	}
 }
+
+type fakeVerifyingKeycloak struct{ fakeKeycloak }
+
+func (f *fakeVerifyingKeycloak) VerifyUserAccessToken(_ context.Context, token string) (string, error) {
+	return "sub-of-" + token, nil
+}
+
+func TestReferencedRepositoryPassesTokenVerificationThrough(t *testing.T) {
+	repo := NewReferencedIdentityRepository(&fakeVerifyingKeycloak{}, nil)
+	verifier, ok := repo.(interface {
+		VerifyUserAccessToken(context.Context, string) (string, error)
+	})
+	if !ok {
+		t.Fatal("wrapped repository does not offer VerifyUserAccessToken")
+	}
+	if sub, err := verifier.VerifyUserAccessToken(context.Background(), "abc"); err != nil || sub != "sub-of-abc" {
+		t.Fatalf("got %q, %v", sub, err)
+	}
+}

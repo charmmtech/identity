@@ -11,7 +11,7 @@ import (
 func TestFindUserByPhoneMatchesPhoneSignupAccounts(t *testing.T) {
 	approved := &fakePartners{statuses: []partnersv1.PartnerStatus{partnersv1.PartnerStatus_PARTNER_STATUS_APPROVED}}
 	// As the Keycloak phone authenticator creates them: username without "+", number in phoneNumber.
-	customer := &identityv1.User{Id: "c1", Username: "233241234567", Enabled: true, Roles: []string{"User"}, Attributes: attrs("phoneNumber", "+233241234567")}
+	customer := &identityv1.User{Id: "c1", Username: "233241234567", Enabled: true, Roles: []string{"User"}, Attributes: attrs("phoneNumber", "+233241234567", "phoneNumberVerified", "true")}
 	legacy := &identityv1.User{Id: "c2", Username: "ama", Enabled: true, Roles: []string{"User"}, Attributes: attrs("phone_number", "+233209998888")}
 	supplier := &identityv1.User{Id: "s1", Username: "233501112222", Enabled: true, Roles: []string{"Supplier"}, Attributes: attrs("phoneNumber", "+233501112222")}
 	service, ctx, list := newAgentTest(t, approved, customer, legacy, supplier)
@@ -29,7 +29,10 @@ func TestFindUserByPhoneMatchesPhoneSignupAccounts(t *testing.T) {
 	if got := find("+233241234567"); got.GetId() != "c1" || got.GetPhoneE164() != "+233241234567" {
 		t.Errorf("phone sign-up account: %v", got)
 	}
-	if got := find("+233 20 999 8888"); got.GetId() != "c2" {
+	if got := find("+233241234567"); !got.GetVerified() || got.GetOnboardedByMe() || got.GetOnboardedAt() != nil {
+		t.Errorf("self-registered customer should be verified and not linked to an agent: %v", got)
+	}
+	if got := find("+233 20 999 8888"); got.GetId() != "c2" || got.GetVerified() {
 		t.Errorf("phone_number attribute: %v", got)
 	}
 	if got := find("+233501112222"); got != nil {
