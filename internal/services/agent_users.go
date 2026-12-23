@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	commonv1 "buf.build/gen/go/charmmtech/common/protocolbuffers/go/charmmtech/common/v1"
@@ -51,11 +52,55 @@ func userAttribute(user *identityv1.User, name string) string {
 	return user.GetAttributes()[name].GetValues()[0]
 }
 
-func summaryForAgent(user *identityv1.User, agentID string) *identityv1.AgentUserSummary {
-	phone := user.GetUsername()
-	if attrPhone := userAttribute(user, "phone_number"); attrPhone != "" {
-		phone = attrPhone
+// Phone sign-up (keycloak charmm-phone-authenticator) names accounts after the number without "+"
+// and keeps the E.164 number in the phoneNumber attribute. Older accounts may use phone_number.
+var phoneAttributes = []string{"phoneNumber", "phone_number", "mobile_number"}
+
+// phoneForms returns the number as E.164 ("+233...") and as digits ("233..."), digits last.
+func phoneForms(phone string) []string {
+	digits := make([]rune, 0, len(phone))
+	for _, r := range phone {
+		if r >= '0' && r <= '9' {
+			digits = append(digits, r)
+		}
 	}
+	if len(digits) == 0 {
+		return nil
+	}
+	return []string{"+" + string(digits), string(digits)}
+}
+
+func hasPhone(user *identityv1.User, forms []string) bool {
+	values := []string{user.GetUsername()}
+	for _, name := range phoneAttributes {
+		values = append(values, userAttribute(user, name))
+	}
+	for _, value := range values {
+		for _, form := range forms {
+			if value != "" && value == form {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// userPhone is the account's number in E.164.
+func userPhone(user *identityv1.User) string {
+	for _, name := range phoneAttributes {
+		if forms := phoneForms(userAttribute(user, name)); len(forms) > 0 {
+			return forms[0]
+		}
+	}
+	username := strings.TrimPrefix(user.GetUsername(), "+")
+	if username != "" && strings.Trim(username, "0123456789") == "" {
+		return "+" + username
+	}
+	return user.GetUsername()
+}
+
+func summaryForAgent(user *identityv1.User, agentID string) *identityv1.AgentUserSummary {
+	phone := userPhone(user)
 	joined := user.GetCreatedAt()
 	onboardedAt := userAttribute(user, "onboarded_at")
 	var parsed *time.Time
@@ -83,15 +128,26 @@ func (service *identityService) FindUserByPhone(ctx context.Context, in *connect
 	if err != nil {
 		return nil, err
 	}
-	phone := in.Msg.GetPhoneE164()
-	users, err := service.repository.ListUsers(ctx, &identityv1.ListUsersRequest{Username: phone, IncludeRoles: true})
+	forms := phoneForms(in.Msg.GetPhoneE164())
+	if len(forms) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a phone number is required"))
+	}
+	// Keycloak matches usernames by substring, so the digits also find a "+233..." username.
+	users, err := service.repository.ListUsers(ctx, &identityv1.ListUsersRequest{Username: forms[len(forms)-1], IncludeRoles: true})
 	if err != nil {
 		return nil, err
 	}
+	var match *identityv1.User
 	for _, user := range users {
-		if (user.GetUsername() == phone || userAttribute(user, "phone_number") == phone) && containsRole(user.GetRoles(), "User") {
-			return &identityv1.FindUserByPhoneResponse{User: summaryForAgent(user, agentID)}, nil
+		if !hasPhone(user, forms) || !containsRole(user.GetRoles(), "User") {
+			continue
 		}
+		if match == nil || (!match.GetEnabled() && user.GetEnabled()) {
+			match = user
+		}
+	}
+	if match != nil {
+		return &identityv1.FindUserByPhoneResponse{User: summaryForAgent(match, agentID)}, nil
 	}
 	return &identityv1.FindUserByPhoneResponse{}, nil
 }
