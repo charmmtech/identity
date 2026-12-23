@@ -422,6 +422,211 @@ func (x *ListMyOnboardedUsersResponse) GetPagination() *v1.PageResponse {
 	return nil
 }
 
+// Ranks agents by the customers they onboarded in a period (console leaderboard). Staff only.
+type GetAgentOnboardingLeaderboardRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Start of the period (by onboarded_at), inclusive. Unset: since the beginning.
+	From *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	// End of the period, exclusive. Unset: now.
+	To *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	// How many entries to return. 0 means 50; at most 200.
+	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentOnboardingLeaderboardRequest) Reset() {
+	*x = GetAgentOnboardingLeaderboardRequest{}
+	mi := &file_charmmtech_identity_v1_agent_user_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentOnboardingLeaderboardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentOnboardingLeaderboardRequest) ProtoMessage() {}
+
+func (x *GetAgentOnboardingLeaderboardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_charmmtech_identity_v1_agent_user_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentOnboardingLeaderboardRequest.ProtoReflect.Descriptor instead.
+func (*GetAgentOnboardingLeaderboardRequest) Descriptor() ([]byte, []int) {
+	return file_charmmtech_identity_v1_agent_user_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetAgentOnboardingLeaderboardRequest) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *GetAgentOnboardingLeaderboardRequest) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+func (x *GetAgentOnboardingLeaderboardRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type AgentOnboardingEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent's user id (what tickets record as agent_id).
+	AgentId string `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Rank    int32  `protobuf:"varint,2,opt,name=rank,proto3" json:"rank,omitempty"`
+	// Rank in the previous period of the same length. 0: not ranked then, or no period set.
+	PreviousRank int32 `protobuf:"varint,3,opt,name=previous_rank,json=previousRank,proto3" json:"previous_rank,omitempty"`
+	Onboarded    int64 `protobuf:"varint,4,opt,name=onboarded,proto3" json:"onboarded,omitempty"`
+	// Of those, accounts that are enabled (verified).
+	Verified      int64 `protobuf:"varint,5,opt,name=verified,proto3" json:"verified,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentOnboardingEntry) Reset() {
+	*x = AgentOnboardingEntry{}
+	mi := &file_charmmtech_identity_v1_agent_user_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentOnboardingEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentOnboardingEntry) ProtoMessage() {}
+
+func (x *AgentOnboardingEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_charmmtech_identity_v1_agent_user_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentOnboardingEntry.ProtoReflect.Descriptor instead.
+func (*AgentOnboardingEntry) Descriptor() ([]byte, []int) {
+	return file_charmmtech_identity_v1_agent_user_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AgentOnboardingEntry) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *AgentOnboardingEntry) GetRank() int32 {
+	if x != nil {
+		return x.Rank
+	}
+	return 0
+}
+
+func (x *AgentOnboardingEntry) GetPreviousRank() int32 {
+	if x != nil {
+		return x.PreviousRank
+	}
+	return 0
+}
+
+func (x *AgentOnboardingEntry) GetOnboarded() int64 {
+	if x != nil {
+		return x.Onboarded
+	}
+	return 0
+}
+
+func (x *AgentOnboardingEntry) GetVerified() int64 {
+	if x != nil {
+		return x.Verified
+	}
+	return 0
+}
+
+type GetAgentOnboardingLeaderboardResponse struct {
+	state   protoimpl.MessageState  `protogen:"open.v1"`
+	Entries []*AgentOnboardingEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	// Customers onboarded by any agent in the period.
+	TotalOnboarded int64 `protobuf:"varint,2,opt,name=total_onboarded,json=totalOnboarded,proto3" json:"total_onboarded,omitempty"`
+	// Agents with at least one onboarding in the period.
+	Agents        int64 `protobuf:"varint,3,opt,name=agents,proto3" json:"agents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentOnboardingLeaderboardResponse) Reset() {
+	*x = GetAgentOnboardingLeaderboardResponse{}
+	mi := &file_charmmtech_identity_v1_agent_user_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentOnboardingLeaderboardResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentOnboardingLeaderboardResponse) ProtoMessage() {}
+
+func (x *GetAgentOnboardingLeaderboardResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_charmmtech_identity_v1_agent_user_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentOnboardingLeaderboardResponse.ProtoReflect.Descriptor instead.
+func (*GetAgentOnboardingLeaderboardResponse) Descriptor() ([]byte, []int) {
+	return file_charmmtech_identity_v1_agent_user_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetAgentOnboardingLeaderboardResponse) GetEntries() []*AgentOnboardingEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *GetAgentOnboardingLeaderboardResponse) GetTotalOnboarded() int64 {
+	if x != nil {
+		return x.TotalOnboarded
+	}
+	return 0
+}
+
+func (x *GetAgentOnboardingLeaderboardResponse) GetAgents() int64 {
+	if x != nil {
+		return x.Agents
+	}
+	return 0
+}
+
 var File_charmmtech_identity_v1_agent_user_proto protoreflect.FileDescriptor
 
 const file_charmmtech_identity_v1_agent_user_proto_rawDesc = "" +
@@ -458,7 +663,21 @@ const file_charmmtech_identity_v1_agent_user_proto_rawDesc = "" +
 	"\x05users\x18\x01 \x03(\v2(.charmmtech.identity.v1.AgentUserSummaryR\x05users\x12B\n" +
 	"\n" +
 	"pagination\x18\x02 \x01(\v2\".charmmtech.common.v1.PageResponseR\n" +
-	"paginationB\xe1\x01\n" +
+	"pagination\"\x98\x01\n" +
+	"$GetAgentOnboardingLeaderboardRequest\x12.\n" +
+	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xa4\x01\n" +
+	"\x14AgentOnboardingEntry\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
+	"\x04rank\x18\x02 \x01(\x05R\x04rank\x12#\n" +
+	"\rprevious_rank\x18\x03 \x01(\x05R\fpreviousRank\x12\x1c\n" +
+	"\tonboarded\x18\x04 \x01(\x03R\tonboarded\x12\x1a\n" +
+	"\bverified\x18\x05 \x01(\x03R\bverified\"\xb0\x01\n" +
+	"%GetAgentOnboardingLeaderboardResponse\x12F\n" +
+	"\aentries\x18\x01 \x03(\v2,.charmmtech.identity.v1.AgentOnboardingEntryR\aentries\x12'\n" +
+	"\x0ftotal_onboarded\x18\x02 \x01(\x03R\x0etotalOnboarded\x12\x16\n" +
+	"\x06agents\x18\x03 \x01(\x03R\x06agentsB\xe1\x01\n" +
 	"\x1acom.charmmtech.identity.v1B\x0eAgentUserProtoP\x01Z9github.com/charmmtech/identity/gen/charmmtech/identity/v1\xa2\x02\x03CIX\xaa\x02\x16Charmmtech.Identity.V1\xca\x02\x16Charmmtech\\Identity\\V1\xe2\x02\"Charmmtech\\Identity\\V1\\GPBMetadata\xea\x02\x18Charmmtech::Identity::V1b\x06proto3"
 
 var (
@@ -473,32 +692,38 @@ func file_charmmtech_identity_v1_agent_user_proto_rawDescGZIP() []byte {
 	return file_charmmtech_identity_v1_agent_user_proto_rawDescData
 }
 
-var file_charmmtech_identity_v1_agent_user_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_charmmtech_identity_v1_agent_user_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_charmmtech_identity_v1_agent_user_proto_goTypes = []any{
-	(*AgentUserSummary)(nil),                 // 0: charmmtech.identity.v1.AgentUserSummary
-	(*FindUserByPhoneRequest)(nil),           // 1: charmmtech.identity.v1.FindUserByPhoneRequest
-	(*FindUserByPhoneResponse)(nil),          // 2: charmmtech.identity.v1.FindUserByPhoneResponse
-	(*MarkUserOnboardedByAgentRequest)(nil),  // 3: charmmtech.identity.v1.MarkUserOnboardedByAgentRequest
-	(*MarkUserOnboardedByAgentResponse)(nil), // 4: charmmtech.identity.v1.MarkUserOnboardedByAgentResponse
-	(*ListMyOnboardedUsersRequest)(nil),      // 5: charmmtech.identity.v1.ListMyOnboardedUsersRequest
-	(*ListMyOnboardedUsersResponse)(nil),     // 6: charmmtech.identity.v1.ListMyOnboardedUsersResponse
-	(*timestamppb.Timestamp)(nil),            // 7: google.protobuf.Timestamp
-	(*v1.PageRequest)(nil),                   // 8: charmmtech.common.v1.PageRequest
-	(*v1.PageResponse)(nil),                  // 9: charmmtech.common.v1.PageResponse
+	(*AgentUserSummary)(nil),                      // 0: charmmtech.identity.v1.AgentUserSummary
+	(*FindUserByPhoneRequest)(nil),                // 1: charmmtech.identity.v1.FindUserByPhoneRequest
+	(*FindUserByPhoneResponse)(nil),               // 2: charmmtech.identity.v1.FindUserByPhoneResponse
+	(*MarkUserOnboardedByAgentRequest)(nil),       // 3: charmmtech.identity.v1.MarkUserOnboardedByAgentRequest
+	(*MarkUserOnboardedByAgentResponse)(nil),      // 4: charmmtech.identity.v1.MarkUserOnboardedByAgentResponse
+	(*ListMyOnboardedUsersRequest)(nil),           // 5: charmmtech.identity.v1.ListMyOnboardedUsersRequest
+	(*ListMyOnboardedUsersResponse)(nil),          // 6: charmmtech.identity.v1.ListMyOnboardedUsersResponse
+	(*GetAgentOnboardingLeaderboardRequest)(nil),  // 7: charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest
+	(*AgentOnboardingEntry)(nil),                  // 8: charmmtech.identity.v1.AgentOnboardingEntry
+	(*GetAgentOnboardingLeaderboardResponse)(nil), // 9: charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponse
+	(*timestamppb.Timestamp)(nil),                 // 10: google.protobuf.Timestamp
+	(*v1.PageRequest)(nil),                        // 11: charmmtech.common.v1.PageRequest
+	(*v1.PageResponse)(nil),                       // 12: charmmtech.common.v1.PageResponse
 }
 var file_charmmtech_identity_v1_agent_user_proto_depIdxs = []int32{
-	7, // 0: charmmtech.identity.v1.AgentUserSummary.joined_at:type_name -> google.protobuf.Timestamp
-	7, // 1: charmmtech.identity.v1.AgentUserSummary.onboarded_at:type_name -> google.protobuf.Timestamp
-	0, // 2: charmmtech.identity.v1.FindUserByPhoneResponse.user:type_name -> charmmtech.identity.v1.AgentUserSummary
-	0, // 3: charmmtech.identity.v1.MarkUserOnboardedByAgentResponse.user:type_name -> charmmtech.identity.v1.AgentUserSummary
-	8, // 4: charmmtech.identity.v1.ListMyOnboardedUsersRequest.pagination:type_name -> charmmtech.common.v1.PageRequest
-	0, // 5: charmmtech.identity.v1.ListMyOnboardedUsersResponse.users:type_name -> charmmtech.identity.v1.AgentUserSummary
-	9, // 6: charmmtech.identity.v1.ListMyOnboardedUsersResponse.pagination:type_name -> charmmtech.common.v1.PageResponse
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	10, // 0: charmmtech.identity.v1.AgentUserSummary.joined_at:type_name -> google.protobuf.Timestamp
+	10, // 1: charmmtech.identity.v1.AgentUserSummary.onboarded_at:type_name -> google.protobuf.Timestamp
+	0,  // 2: charmmtech.identity.v1.FindUserByPhoneResponse.user:type_name -> charmmtech.identity.v1.AgentUserSummary
+	0,  // 3: charmmtech.identity.v1.MarkUserOnboardedByAgentResponse.user:type_name -> charmmtech.identity.v1.AgentUserSummary
+	11, // 4: charmmtech.identity.v1.ListMyOnboardedUsersRequest.pagination:type_name -> charmmtech.common.v1.PageRequest
+	0,  // 5: charmmtech.identity.v1.ListMyOnboardedUsersResponse.users:type_name -> charmmtech.identity.v1.AgentUserSummary
+	12, // 6: charmmtech.identity.v1.ListMyOnboardedUsersResponse.pagination:type_name -> charmmtech.common.v1.PageResponse
+	10, // 7: charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest.from:type_name -> google.protobuf.Timestamp
+	10, // 8: charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest.to:type_name -> google.protobuf.Timestamp
+	8,  // 9: charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponse.entries:type_name -> charmmtech.identity.v1.AgentOnboardingEntry
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_charmmtech_identity_v1_agent_user_proto_init() }
@@ -512,7 +737,7 @@ func file_charmmtech_identity_v1_agent_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_charmmtech_identity_v1_agent_user_proto_rawDesc), len(file_charmmtech_identity_v1_agent_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

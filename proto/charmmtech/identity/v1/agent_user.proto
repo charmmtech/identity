@@ -43,3 +43,32 @@ message ListMyOnboardedUsersResponse {
   repeated AgentUserSummary users = 1;
   charmmtech.common.v1.PageResponse pagination = 2;
 }
+
+// Ranks agents by the customers they onboarded in a period (console leaderboard). Staff only.
+message GetAgentOnboardingLeaderboardRequest {
+  // Start of the period (by onboarded_at), inclusive. Unset: since the beginning.
+  google.protobuf.Timestamp from = 1;
+  // End of the period, exclusive. Unset: now.
+  google.protobuf.Timestamp to = 2;
+  // How many entries to return. 0 means 50; at most 200.
+  int32 limit = 3;
+}
+
+message AgentOnboardingEntry {
+  // The agent's user id (what tickets record as agent_id).
+  string agent_id = 1;
+  int32 rank = 2;
+  // Rank in the previous period of the same length. 0: not ranked then, or no period set.
+  int32 previous_rank = 3;
+  int64 onboarded = 4;
+  // Of those, accounts that are enabled (verified).
+  int64 verified = 5;
+}
+
+message GetAgentOnboardingLeaderboardResponse {
+  repeated AgentOnboardingEntry entries = 1;
+  // Customers onboarded by any agent in the period.
+  int64 total_onboarded = 2;
+  // Agents with at least one onboarding in the period.
+  int64 agents = 3;
+}
