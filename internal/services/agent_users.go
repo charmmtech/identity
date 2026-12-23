@@ -3,8 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	commonv1 "buf.build/gen/go/charmmtech/common/protocolbuffers/go/charmmtech/common/v1"
@@ -16,30 +16,32 @@ import (
 
 const onboardedByAgentAttribute = "onboarded_by_agent_id"
 
-func agentIDFromContext(ctx context.Context) (string, error) {
+func agentClaims(ctx context.Context) (*nextools.Claims, error) {
 	claims, _ := ctx.Value(nextools.ContextKeyUser).(*nextools.Claims)
 	if claims == nil || claims.Id == "" || !claims.HasRole("Agent") {
-		return "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("approved agent access is required"))
+		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("the Agent role is required"))
 	}
-	return claims.Id, nil
+	return claims, nil
 }
 
-func (service *identityService) requireApprovedAgent(ctx context.Context) (string, error) {
-	agentID, err := agentIDFromContext(ctx)
+// requireApprovedAgent returns the caller's id if they are an enabled agent whose profile the
+// partners service has approved.
+func (service *identityService) requireApprovedAgent(ctx context.Context, headers http.Header) (string, error) {
+	claims, err := agentClaims(ctx)
 	if err != nil {
 		return "", err
 	}
-	agent, err := service.repository.GetUser(ctx, agentID)
+	agent, err := service.repository.GetUser(ctx, claims.Id)
 	if err != nil {
-		return "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("approved agent access is required"))
+		return "", err
 	}
 	if !agent.GetEnabled() {
-		return "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("approved agent access is required"))
+		return "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("this agent account is disabled"))
 	}
-	if status := strings.ToLower(userAttribute(agent, "account_status")); status != "" && status != "approved" && status != "active" {
-		return "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("approved agent access is required"))
+	if err := service.agents.RequireApproved(ctx, claims, headers); err != nil {
+		return "", err
 	}
-	return agentID, nil
+	return claims.Id, nil
 }
 
 func userAttribute(user *identityv1.User, name string) string {
@@ -77,7 +79,7 @@ func summaryForAgent(user *identityv1.User, agentID string) *identityv1.AgentUse
 }
 
 func (service *identityService) FindUserByPhone(ctx context.Context, in *connect.Request[identityv1.FindUserByPhoneRequest]) (*identityv1.FindUserByPhoneResponse, error) {
-	agentID, err := service.requireApprovedAgent(ctx)
+	agentID, err := service.requireApprovedAgent(ctx, in.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +97,7 @@ func (service *identityService) FindUserByPhone(ctx context.Context, in *connect
 }
 
 func (service *identityService) MarkUserOnboardedByAgent(ctx context.Context, in *connect.Request[identityv1.MarkUserOnboardedByAgentRequest]) (*identityv1.MarkUserOnboardedByAgentResponse, error) {
-	agentID, err := service.requireApprovedAgent(ctx)
+	agentID, err := service.requireApprovedAgent(ctx, in.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -141,20 +143,13 @@ func (service *identityService) MarkUserOnboardedByAgent(ctx context.Context, in
 }
 
 func (service *identityService) ListMyOnboardedUsers(ctx context.Context, in *connect.Request[identityv1.ListMyOnboardedUsersRequest]) (*identityv1.ListMyOnboardedUsersResponse, error) {
-	agentID, err := service.requireApprovedAgent(ctx)
+	agentID, err := service.requireApprovedAgent(ctx, in.Header())
 	if err != nil {
 		return nil, err
 	}
-	users, err := service.repository.ListUsers(ctx, &identityv1.ListUsersRequest{IncludeRoles: true})
+	filtered, err := service.usersOnboardedBy(ctx, agentID)
 	if err != nil {
 		return nil, err
-	}
-	filtered := make([]*identityv1.AgentUserSummary, 0)
-	for _, user := range users {
-		if userAttribute(user, onboardedByAgentAttribute) != agentID || !containsRole(user.GetRoles(), "User") {
-			continue
-		}
-		filtered = append(filtered, summaryForAgent(user, agentID))
 	}
 	page, limit := int32(0), int32(20)
 	if request := in.Msg.GetPagination(); request != nil {
@@ -172,6 +167,40 @@ func (service *identityService) ListMyOnboardedUsers(ctx context.Context, in *co
 		end = len(filtered)
 	}
 	return &identityv1.ListMyOnboardedUsersResponse{Users: filtered[start:end], Pagination: &commonv1.PageResponse{Page: page, Limit: limit, TotalItems: int32(len(filtered)), TotalPages: int32((len(filtered) + int(limit) - 1) / int(limit))}}, nil
+}
+
+// userPageSize is how many accounts to read from Keycloak at a time. Without a page size Keycloak
+// returns only the first 100.
+const userPageSize = 100
+
+// usersOnboardedBy returns every customer linked to the agent.
+func (service *identityService) usersOnboardedBy(ctx context.Context, agentID string) ([]*identityv1.AgentUserSummary, error) {
+	onboarded := make([]*identityv1.AgentUserSummary, 0)
+	for page := int32(0); ; page++ {
+		// Roles cost extra Keycloak calls per account, so load them only for the agent's own users.
+		users, err := service.repository.ListUsers(ctx, &identityv1.ListUsersRequest{Page: &commonv1.PageRequest{Page: page, Limit: userPageSize}})
+		if err != nil {
+			return nil, err
+		}
+		for _, user := range users {
+			if userAttribute(user, onboardedByAgentAttribute) != agentID {
+				continue
+			}
+			full, err := service.repository.GetUser(ctx, user.GetId())
+			if err != nil {
+				if connect.CodeOf(err) == connect.CodeNotFound {
+					continue // deleted since the page was read
+				}
+				return nil, err
+			}
+			if containsRole(full.GetRoles(), "User") {
+				onboarded = append(onboarded, summaryForAgent(full, agentID))
+			}
+		}
+		if len(users) < userPageSize {
+			return onboarded, nil
+		}
+	}
 }
 
 func containsRole(roles []string, target string) bool {
