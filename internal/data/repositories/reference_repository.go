@@ -155,6 +155,18 @@ func (r *referencedRepository) GetUser(ctx context.Context, id string) (*identit
 	return u, err
 }
 
+// VerifyUserAccessToken passes through to Keycloak. The agent onboarding checks for it with a
+// type assertion, which an embedded interface does not satisfy, so it has to be spelled out.
+func (r *referencedRepository) VerifyUserAccessToken(ctx context.Context, accessToken string) (string, error) {
+	verifier, ok := r.IdentityRepository.(interface {
+		VerifyUserAccessToken(context.Context, string) (string, error)
+	})
+	if !ok {
+		return "", fmt.Errorf("customer token verification is not configured")
+	}
+	return verifier.VerifyUserAccessToken(ctx, accessToken)
+}
+
 func (r *referencedRepository) ListUsers(ctx context.Context, req *identityv1.ListUsersRequest) ([]*identityv1.User, error) {
 	users, err := r.IdentityRepository.ListUsers(ctx, req)
 	if err == nil {
