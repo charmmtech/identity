@@ -1,0 +1,104 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	commonv1 "buf.build/gen/go/charmmtech/common/protocolbuffers/go/charmmtech/common/v1"
+	"connectrpc.com/connect"
+	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
+	"github.com/charmmtech/nextools"
+	"google.golang.org/protobuf/proto"
+)
+
+// Managers only ever see accounts in the country on their own token, never the one in a request
+// header. An account with no country can't be shown to be theirs, so only Root sees it.
+
+func inCountryOf(claims *nextools.Claims, user *identityv1.User) bool {
+	return claims.Country != "" && strings.EqualFold(userAttribute(user, "country"), claims.Country)
+}
+
+// canSee takes the claims limitedManager returned: nil means Root or one of our services.
+func canSee(claims *nextools.Claims, user *identityv1.User) bool {
+	return claims == nil || user.GetId() == claims.Id || inCountryOf(claims, user)
+}
+
+// errUserNotFound is also the answer for an account abroad, so it doesn't reveal that it exists.
+func errUserNotFound() error {
+	return connect.NewError(connect.CodeNotFound, errors.New("user not found"))
+}
+
+// requireVisible refuses reads about an account the caller may not see.
+func (service *identityService) requireVisible(ctx context.Context, userID string) error {
+	claims, err := limitedManager(ctx)
+	if claims == nil || err != nil {
+		return err
+	}
+	user, err := service.repository.GetUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !canSee(claims, user) {
+		return errUserNotFound()
+	}
+	return nil
+}
+
+// listUsersInCountry is ListUsers for a manager. Keycloak can't combine its search with a country,
+// so accounts are filtered here, before paging: filtering a page afterwards would leave gaps.
+func (service *identityService) listUsersInCountry(ctx context.Context, claims *nextools.Claims, req *identityv1.ListUsersRequest) ([]*identityv1.User, error) {
+	byMembership := slices.ContainsFunc(append([]string{req.GetRole(), req.GetGroupId()}, append(req.GetRoles(), req.GetGroupIds()...)...),
+		func(value string) bool { return strings.TrimSpace(value) != "" })
+
+	skip, want := 0, 0 // want 0 means all of them
+	if limit := int(req.GetPage().GetLimit()); limit > 0 {
+		skip, want = max(int(req.GetPage().GetPage()), 0)*limit, limit
+	} else if !byMembership {
+		want = userPageSize // what Keycloak returns when no page is asked for
+	}
+
+	// Roles and groups cost extra Keycloak calls per account, so load them only for those returned.
+	scan := proto.Clone(req).(*identityv1.ListUsersRequest)
+	scan.IncludeRoles, scan.IncludeGroups, scan.Page = false, false, nil
+
+	var found []*identityv1.User
+	for page := int32(0); ; page++ {
+		if !byMembership { // a role or group filter returns everyone at once
+			scan.Page = &commonv1.PageRequest{Page: page, Limit: userPageSize}
+		}
+		users, err := service.repository.ListUsers(ctx, scan)
+		if err != nil {
+			return nil, err
+		}
+		for _, user := range users {
+			if canSee(claims, user) {
+				found = append(found, user)
+			}
+		}
+		if byMembership || len(users) < userPageSize || (want > 0 && len(found) >= skip+want) {
+			break
+		}
+	}
+	found = found[min(skip, len(found)):]
+	if want > 0 {
+		found = found[:min(want, len(found))]
+	}
+	if !req.GetIncludeRoles() && !req.GetIncludeGroups() {
+		return found, nil
+	}
+
+	full := make([]*identityv1.User, 0, len(found))
+	for _, user := range found {
+		loaded, err := service.repository.GetUser(ctx, user.GetId())
+		if connect.CodeOf(err) == connect.CodeNotFound && err != nil {
+			continue // deleted since the page was read
+		}
+		if err != nil {
+			return nil, err
+		}
+		full = append(full, loaded)
+	}
+	return full, nil
+}

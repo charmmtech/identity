@@ -130,6 +130,9 @@ const (
 	// IdentityServiceListMyOnboardedUsersProcedure is the fully-qualified name of the IdentityService's
 	// ListMyOnboardedUsers RPC.
 	IdentityServiceListMyOnboardedUsersProcedure = "/charmmtech.identity.v1.IdentityService/ListMyOnboardedUsers"
+	// IdentityServiceListAgentOnboardedUsersProcedure is the fully-qualified name of the
+	// IdentityService's ListAgentOnboardedUsers RPC.
+	IdentityServiceListAgentOnboardedUsersProcedure = "/charmmtech.identity.v1.IdentityService/ListAgentOnboardedUsers"
 	// IdentityServiceGetAgentOnboardingLeaderboardProcedure is the fully-qualified name of the
 	// IdentityService's GetAgentOnboardingLeaderboard RPC.
 	IdentityServiceGetAgentOnboardingLeaderboardProcedure = "/charmmtech.identity.v1.IdentityService/GetAgentOnboardingLeaderboard"
@@ -173,6 +176,8 @@ type IdentityServiceClient interface {
 	FindUserByPhone(context.Context, *connect.Request[v1.FindUserByPhoneRequest]) (*connect.Response[v1.FindUserByPhoneResponse], error)
 	MarkUserOnboardedByAgent(context.Context, *connect.Request[v1.MarkUserOnboardedByAgentRequest]) (*connect.Response[v1.MarkUserOnboardedByAgentResponse], error)
 	ListMyOnboardedUsers(context.Context, *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error)
+	// Staff view of one agent's customers (console agent detail page).
+	ListAgentOnboardedUsers(context.Context, *connect.Request[v1.ListAgentOnboardedUsersRequest]) (*connect.Response[v1.ListAgentOnboardedUsersResponse], error)
 	GetAgentOnboardingLeaderboard(context.Context, *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error)
 }
 
@@ -385,6 +390,12 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("ListMyOnboardedUsers")),
 			connect.WithClientOptions(opts...),
 		),
+		listAgentOnboardedUsers: connect.NewClient[v1.ListAgentOnboardedUsersRequest, v1.ListAgentOnboardedUsersResponse](
+			httpClient,
+			baseURL+IdentityServiceListAgentOnboardedUsersProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ListAgentOnboardedUsers")),
+			connect.WithClientOptions(opts...),
+		),
 		getAgentOnboardingLeaderboard: connect.NewClient[v1.GetAgentOnboardingLeaderboardRequest, v1.GetAgentOnboardingLeaderboardResponse](
 			httpClient,
 			baseURL+IdentityServiceGetAgentOnboardingLeaderboardProcedure,
@@ -429,6 +440,7 @@ type identityServiceClient struct {
 	findUserByPhone               *connect.Client[v1.FindUserByPhoneRequest, v1.FindUserByPhoneResponse]
 	markUserOnboardedByAgent      *connect.Client[v1.MarkUserOnboardedByAgentRequest, v1.MarkUserOnboardedByAgentResponse]
 	listMyOnboardedUsers          *connect.Client[v1.ListMyOnboardedUsersRequest, v1.ListMyOnboardedUsersResponse]
+	listAgentOnboardedUsers       *connect.Client[v1.ListAgentOnboardedUsersRequest, v1.ListAgentOnboardedUsersResponse]
 	getAgentOnboardingLeaderboard *connect.Client[v1.GetAgentOnboardingLeaderboardRequest, v1.GetAgentOnboardingLeaderboardResponse]
 }
 
@@ -597,6 +609,11 @@ func (c *identityServiceClient) ListMyOnboardedUsers(ctx context.Context, req *c
 	return c.listMyOnboardedUsers.CallUnary(ctx, req)
 }
 
+// ListAgentOnboardedUsers calls charmmtech.identity.v1.IdentityService.ListAgentOnboardedUsers.
+func (c *identityServiceClient) ListAgentOnboardedUsers(ctx context.Context, req *connect.Request[v1.ListAgentOnboardedUsersRequest]) (*connect.Response[v1.ListAgentOnboardedUsersResponse], error) {
+	return c.listAgentOnboardedUsers.CallUnary(ctx, req)
+}
+
 // GetAgentOnboardingLeaderboard calls
 // charmmtech.identity.v1.IdentityService.GetAgentOnboardingLeaderboard.
 func (c *identityServiceClient) GetAgentOnboardingLeaderboard(ctx context.Context, req *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error) {
@@ -642,6 +659,8 @@ type IdentityServiceHandler interface {
 	FindUserByPhone(context.Context, *connect.Request[v1.FindUserByPhoneRequest]) (*connect.Response[v1.FindUserByPhoneResponse], error)
 	MarkUserOnboardedByAgent(context.Context, *connect.Request[v1.MarkUserOnboardedByAgentRequest]) (*connect.Response[v1.MarkUserOnboardedByAgentResponse], error)
 	ListMyOnboardedUsers(context.Context, *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error)
+	// Staff view of one agent's customers (console agent detail page).
+	ListAgentOnboardedUsers(context.Context, *connect.Request[v1.ListAgentOnboardedUsersRequest]) (*connect.Response[v1.ListAgentOnboardedUsersResponse], error)
 	GetAgentOnboardingLeaderboard(context.Context, *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error)
 }
 
@@ -850,6 +869,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("ListMyOnboardedUsers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceListAgentOnboardedUsersHandler := connect.NewUnaryHandler(
+		IdentityServiceListAgentOnboardedUsersProcedure,
+		svc.ListAgentOnboardedUsers,
+		connect.WithSchema(identityServiceMethods.ByName("ListAgentOnboardedUsers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	identityServiceGetAgentOnboardingLeaderboardHandler := connect.NewUnaryHandler(
 		IdentityServiceGetAgentOnboardingLeaderboardProcedure,
 		svc.GetAgentOnboardingLeaderboard,
@@ -924,6 +949,8 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceMarkUserOnboardedByAgentHandler.ServeHTTP(w, r)
 		case IdentityServiceListMyOnboardedUsersProcedure:
 			identityServiceListMyOnboardedUsersHandler.ServeHTTP(w, r)
+		case IdentityServiceListAgentOnboardedUsersProcedure:
+			identityServiceListAgentOnboardedUsersHandler.ServeHTTP(w, r)
 		case IdentityServiceGetAgentOnboardingLeaderboardProcedure:
 			identityServiceGetAgentOnboardingLeaderboardHandler.ServeHTTP(w, r)
 		default:
@@ -1065,6 +1092,10 @@ func (UnimplementedIdentityServiceHandler) MarkUserOnboardedByAgent(context.Cont
 
 func (UnimplementedIdentityServiceHandler) ListMyOnboardedUsers(context.Context, *connect.Request[v1.ListMyOnboardedUsersRequest]) (*connect.Response[v1.ListMyOnboardedUsersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.ListMyOnboardedUsers is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) ListAgentOnboardedUsers(context.Context, *connect.Request[v1.ListAgentOnboardedUsersRequest]) (*connect.Response[v1.ListAgentOnboardedUsersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.ListAgentOnboardedUsers is not implemented"))
 }
 
 func (UnimplementedIdentityServiceHandler) GetAgentOnboardingLeaderboard(context.Context, *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error) {

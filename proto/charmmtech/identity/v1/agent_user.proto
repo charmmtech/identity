@@ -44,6 +44,21 @@ message ListMyOnboardedUsersResponse {
   charmmtech.common.v1.PageResponse pagination = 2;
 }
 
+// The customers one agent onboarded, latest first, for the console's agent detail page. Staff only.
+message ListAgentOnboardedUsersRequest {
+  // The agent's user id, not the partner profile id.
+  string agent_user_id = 1 [(buf.validate.field).required = true];
+  // Pages start at 0. The limit defaults to 20 and is at most 100.
+  charmmtech.common.v1.PageRequest pagination = 2;
+}
+message ListAgentOnboardedUsersResponse {
+  // onboarded_by_me is true when the customer is linked to the agent asked about.
+  repeated AgentUserSummary users = 1;
+  charmmtech.common.v1.PageResponse pagination = 2;
+  // Of all the agent's customers, those whose phone number is verified.
+  int32 verified = 3;
+}
+
 // Ranks agents by the customers they onboarded in a period (console leaderboard). Staff only.
 message GetAgentOnboardingLeaderboardRequest {
   // Start of the period (by onboarded_at), inclusive. Unset: since the beginning.

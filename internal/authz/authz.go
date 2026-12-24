@@ -97,6 +97,8 @@ var Policy = map[string]Rule{
 
 	// Console leaderboard: staff read every agent's onboarding counts.
 	"GetAgentOnboardingLeaderboard": read,
+	// Console agent detail page: staff read one agent's customers.
+	"ListAgentOnboardedUsers": read,
 }
 
 // Caller is what the policy needs to know about whoever is calling.

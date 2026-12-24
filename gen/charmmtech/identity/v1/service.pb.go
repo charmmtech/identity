@@ -24,7 +24,7 @@ var File_charmmtech_identity_v1_service_proto protoreflect.FileDescriptor
 
 const file_charmmtech_identity_v1_service_proto_rawDesc = "" +
 	"\n" +
-	"$charmmtech/identity/v1/service.proto\x12\x16charmmtech.identity.v1\x1a%charmmtech/identity/v1/identity.proto\x1a$charmmtech/identity/v1/profile.proto\x1a'charmmtech/identity/v1/agent_user.proto2\x93\x1e\n" +
+	"$charmmtech/identity/v1/service.proto\x12\x16charmmtech.identity.v1\x1a%charmmtech/identity/v1/identity.proto\x1a$charmmtech/identity/v1/profile.proto\x1a'charmmtech/identity/v1/agent_user.proto2\xa0\x1f\n" +
 	"\x0fIdentityService\x12Z\n" +
 	"\aGetUser\x12&.charmmtech.identity.v1.GetUserRequest\x1a'.charmmtech.identity.v1.GetUserResponse\x12`\n" +
 	"\tListUsers\x12(.charmmtech.identity.v1.ListUsersRequest\x1a).charmmtech.identity.v1.ListUsersResponse\x12c\n" +
@@ -66,7 +66,8 @@ const file_charmmtech_identity_v1_service_proto_rawDesc = "" +
 	"\x16GetMyProfileCompletion\x125.charmmtech.identity.v1.GetMyProfileCompletionRequest\x1a6.charmmtech.identity.v1.GetMyProfileCompletionResponse\x12r\n" +
 	"\x0fFindUserByPhone\x12..charmmtech.identity.v1.FindUserByPhoneRequest\x1a/.charmmtech.identity.v1.FindUserByPhoneResponse\x12\x8d\x01\n" +
 	"\x18MarkUserOnboardedByAgent\x127.charmmtech.identity.v1.MarkUserOnboardedByAgentRequest\x1a8.charmmtech.identity.v1.MarkUserOnboardedByAgentResponse\x12\x81\x01\n" +
-	"\x14ListMyOnboardedUsers\x123.charmmtech.identity.v1.ListMyOnboardedUsersRequest\x1a4.charmmtech.identity.v1.ListMyOnboardedUsersResponse\x12\x9c\x01\n" +
+	"\x14ListMyOnboardedUsers\x123.charmmtech.identity.v1.ListMyOnboardedUsersRequest\x1a4.charmmtech.identity.v1.ListMyOnboardedUsersResponse\x12\x8a\x01\n" +
+	"\x17ListAgentOnboardedUsers\x126.charmmtech.identity.v1.ListAgentOnboardedUsersRequest\x1a7.charmmtech.identity.v1.ListAgentOnboardedUsersResponse\x12\x9c\x01\n" +
 	"\x1dGetAgentOnboardingLeaderboard\x12<.charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest\x1a=.charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponseB\xdf\x01\n" +
 	"\x1acom.charmmtech.identity.v1B\fServiceProtoP\x01Z9github.com/charmmtech/identity/gen/charmmtech/identity/v1\xa2\x02\x03CIX\xaa\x02\x16Charmmtech.Identity.V1\xca\x02\x16Charmmtech\\Identity\\V1\xe2\x02\"Charmmtech\\Identity\\V1\\GPBMetadata\xea\x02\x18Charmmtech::Identity::V1b\x06proto3"
 
@@ -104,41 +105,43 @@ var file_charmmtech_identity_v1_service_proto_goTypes = []any{
 	(*FindUserByPhoneRequest)(nil),                // 30: charmmtech.identity.v1.FindUserByPhoneRequest
 	(*MarkUserOnboardedByAgentRequest)(nil),       // 31: charmmtech.identity.v1.MarkUserOnboardedByAgentRequest
 	(*ListMyOnboardedUsersRequest)(nil),           // 32: charmmtech.identity.v1.ListMyOnboardedUsersRequest
-	(*GetAgentOnboardingLeaderboardRequest)(nil),  // 33: charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest
-	(*GetUserResponse)(nil),                       // 34: charmmtech.identity.v1.GetUserResponse
-	(*ListUsersResponse)(nil),                     // 35: charmmtech.identity.v1.ListUsersResponse
-	(*CreateUserResponse)(nil),                    // 36: charmmtech.identity.v1.CreateUserResponse
-	(*UpdateUserResponse)(nil),                    // 37: charmmtech.identity.v1.UpdateUserResponse
-	(*DeleteUserResponse)(nil),                    // 38: charmmtech.identity.v1.DeleteUserResponse
-	(*SetUserEnabledResponse)(nil),                // 39: charmmtech.identity.v1.SetUserEnabledResponse
-	(*SetUserPasswordResponse)(nil),               // 40: charmmtech.identity.v1.SetUserPasswordResponse
-	(*ListUserSessionsResponse)(nil),              // 41: charmmtech.identity.v1.ListUserSessionsResponse
-	(*RevokeUserSessionResponse)(nil),             // 42: charmmtech.identity.v1.RevokeUserSessionResponse
-	(*GetUserMfaResponse)(nil),                    // 43: charmmtech.identity.v1.GetUserMfaResponse
-	(*UpdateUserMfaResponse)(nil),                 // 44: charmmtech.identity.v1.UpdateUserMfaResponse
-	(*AssignRolesToUserResponse)(nil),             // 45: charmmtech.identity.v1.AssignRolesToUserResponse
-	(*RemoveRolesFromUserResponse)(nil),           // 46: charmmtech.identity.v1.RemoveRolesFromUserResponse
-	(*AddUserToGroupsResponse)(nil),               // 47: charmmtech.identity.v1.AddUserToGroupsResponse
-	(*RemoveUserFromGroupsResponse)(nil),          // 48: charmmtech.identity.v1.RemoveUserFromGroupsResponse
-	(*GetRoleResponse)(nil),                       // 49: charmmtech.identity.v1.GetRoleResponse
-	(*ListRolesResponse)(nil),                     // 50: charmmtech.identity.v1.ListRolesResponse
-	(*CreateRoleResponse)(nil),                    // 51: charmmtech.identity.v1.CreateRoleResponse
-	(*UpdateRoleResponse)(nil),                    // 52: charmmtech.identity.v1.UpdateRoleResponse
-	(*DeleteRoleResponse)(nil),                    // 53: charmmtech.identity.v1.DeleteRoleResponse
-	(*GetGroupResponse)(nil),                      // 54: charmmtech.identity.v1.GetGroupResponse
-	(*ListGroupsResponse)(nil),                    // 55: charmmtech.identity.v1.ListGroupsResponse
-	(*CreateGroupResponse)(nil),                   // 56: charmmtech.identity.v1.CreateGroupResponse
-	(*UpdateGroupResponse)(nil),                   // 57: charmmtech.identity.v1.UpdateGroupResponse
-	(*DeleteGroupResponse)(nil),                   // 58: charmmtech.identity.v1.DeleteGroupResponse
-	(*AssignRolesToGroupResponse)(nil),            // 59: charmmtech.identity.v1.AssignRolesToGroupResponse
-	(*RemoveRolesFromGroupResponse)(nil),          // 60: charmmtech.identity.v1.RemoveRolesFromGroupResponse
-	(*GetMyProfileResponse)(nil),                  // 61: charmmtech.identity.v1.GetMyProfileResponse
-	(*UpdateMyProfileResponse)(nil),               // 62: charmmtech.identity.v1.UpdateMyProfileResponse
-	(*GetMyProfileCompletionResponse)(nil),        // 63: charmmtech.identity.v1.GetMyProfileCompletionResponse
-	(*FindUserByPhoneResponse)(nil),               // 64: charmmtech.identity.v1.FindUserByPhoneResponse
-	(*MarkUserOnboardedByAgentResponse)(nil),      // 65: charmmtech.identity.v1.MarkUserOnboardedByAgentResponse
-	(*ListMyOnboardedUsersResponse)(nil),          // 66: charmmtech.identity.v1.ListMyOnboardedUsersResponse
-	(*GetAgentOnboardingLeaderboardResponse)(nil), // 67: charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponse
+	(*ListAgentOnboardedUsersRequest)(nil),        // 33: charmmtech.identity.v1.ListAgentOnboardedUsersRequest
+	(*GetAgentOnboardingLeaderboardRequest)(nil),  // 34: charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest
+	(*GetUserResponse)(nil),                       // 35: charmmtech.identity.v1.GetUserResponse
+	(*ListUsersResponse)(nil),                     // 36: charmmtech.identity.v1.ListUsersResponse
+	(*CreateUserResponse)(nil),                    // 37: charmmtech.identity.v1.CreateUserResponse
+	(*UpdateUserResponse)(nil),                    // 38: charmmtech.identity.v1.UpdateUserResponse
+	(*DeleteUserResponse)(nil),                    // 39: charmmtech.identity.v1.DeleteUserResponse
+	(*SetUserEnabledResponse)(nil),                // 40: charmmtech.identity.v1.SetUserEnabledResponse
+	(*SetUserPasswordResponse)(nil),               // 41: charmmtech.identity.v1.SetUserPasswordResponse
+	(*ListUserSessionsResponse)(nil),              // 42: charmmtech.identity.v1.ListUserSessionsResponse
+	(*RevokeUserSessionResponse)(nil),             // 43: charmmtech.identity.v1.RevokeUserSessionResponse
+	(*GetUserMfaResponse)(nil),                    // 44: charmmtech.identity.v1.GetUserMfaResponse
+	(*UpdateUserMfaResponse)(nil),                 // 45: charmmtech.identity.v1.UpdateUserMfaResponse
+	(*AssignRolesToUserResponse)(nil),             // 46: charmmtech.identity.v1.AssignRolesToUserResponse
+	(*RemoveRolesFromUserResponse)(nil),           // 47: charmmtech.identity.v1.RemoveRolesFromUserResponse
+	(*AddUserToGroupsResponse)(nil),               // 48: charmmtech.identity.v1.AddUserToGroupsResponse
+	(*RemoveUserFromGroupsResponse)(nil),          // 49: charmmtech.identity.v1.RemoveUserFromGroupsResponse
+	(*GetRoleResponse)(nil),                       // 50: charmmtech.identity.v1.GetRoleResponse
+	(*ListRolesResponse)(nil),                     // 51: charmmtech.identity.v1.ListRolesResponse
+	(*CreateRoleResponse)(nil),                    // 52: charmmtech.identity.v1.CreateRoleResponse
+	(*UpdateRoleResponse)(nil),                    // 53: charmmtech.identity.v1.UpdateRoleResponse
+	(*DeleteRoleResponse)(nil),                    // 54: charmmtech.identity.v1.DeleteRoleResponse
+	(*GetGroupResponse)(nil),                      // 55: charmmtech.identity.v1.GetGroupResponse
+	(*ListGroupsResponse)(nil),                    // 56: charmmtech.identity.v1.ListGroupsResponse
+	(*CreateGroupResponse)(nil),                   // 57: charmmtech.identity.v1.CreateGroupResponse
+	(*UpdateGroupResponse)(nil),                   // 58: charmmtech.identity.v1.UpdateGroupResponse
+	(*DeleteGroupResponse)(nil),                   // 59: charmmtech.identity.v1.DeleteGroupResponse
+	(*AssignRolesToGroupResponse)(nil),            // 60: charmmtech.identity.v1.AssignRolesToGroupResponse
+	(*RemoveRolesFromGroupResponse)(nil),          // 61: charmmtech.identity.v1.RemoveRolesFromGroupResponse
+	(*GetMyProfileResponse)(nil),                  // 62: charmmtech.identity.v1.GetMyProfileResponse
+	(*UpdateMyProfileResponse)(nil),               // 63: charmmtech.identity.v1.UpdateMyProfileResponse
+	(*GetMyProfileCompletionResponse)(nil),        // 64: charmmtech.identity.v1.GetMyProfileCompletionResponse
+	(*FindUserByPhoneResponse)(nil),               // 65: charmmtech.identity.v1.FindUserByPhoneResponse
+	(*MarkUserOnboardedByAgentResponse)(nil),      // 66: charmmtech.identity.v1.MarkUserOnboardedByAgentResponse
+	(*ListMyOnboardedUsersResponse)(nil),          // 67: charmmtech.identity.v1.ListMyOnboardedUsersResponse
+	(*ListAgentOnboardedUsersResponse)(nil),       // 68: charmmtech.identity.v1.ListAgentOnboardedUsersResponse
+	(*GetAgentOnboardingLeaderboardResponse)(nil), // 69: charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponse
 }
 var file_charmmtech_identity_v1_service_proto_depIdxs = []int32{
 	0,  // 0: charmmtech.identity.v1.IdentityService.GetUser:input_type -> charmmtech.identity.v1.GetUserRequest
@@ -174,43 +177,45 @@ var file_charmmtech_identity_v1_service_proto_depIdxs = []int32{
 	30, // 30: charmmtech.identity.v1.IdentityService.FindUserByPhone:input_type -> charmmtech.identity.v1.FindUserByPhoneRequest
 	31, // 31: charmmtech.identity.v1.IdentityService.MarkUserOnboardedByAgent:input_type -> charmmtech.identity.v1.MarkUserOnboardedByAgentRequest
 	32, // 32: charmmtech.identity.v1.IdentityService.ListMyOnboardedUsers:input_type -> charmmtech.identity.v1.ListMyOnboardedUsersRequest
-	33, // 33: charmmtech.identity.v1.IdentityService.GetAgentOnboardingLeaderboard:input_type -> charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest
-	34, // 34: charmmtech.identity.v1.IdentityService.GetUser:output_type -> charmmtech.identity.v1.GetUserResponse
-	35, // 35: charmmtech.identity.v1.IdentityService.ListUsers:output_type -> charmmtech.identity.v1.ListUsersResponse
-	36, // 36: charmmtech.identity.v1.IdentityService.CreateUser:output_type -> charmmtech.identity.v1.CreateUserResponse
-	37, // 37: charmmtech.identity.v1.IdentityService.UpdateUser:output_type -> charmmtech.identity.v1.UpdateUserResponse
-	38, // 38: charmmtech.identity.v1.IdentityService.DeleteUser:output_type -> charmmtech.identity.v1.DeleteUserResponse
-	39, // 39: charmmtech.identity.v1.IdentityService.SetUserEnabled:output_type -> charmmtech.identity.v1.SetUserEnabledResponse
-	40, // 40: charmmtech.identity.v1.IdentityService.SetUserPassword:output_type -> charmmtech.identity.v1.SetUserPasswordResponse
-	41, // 41: charmmtech.identity.v1.IdentityService.ListUserSessions:output_type -> charmmtech.identity.v1.ListUserSessionsResponse
-	42, // 42: charmmtech.identity.v1.IdentityService.RevokeUserSession:output_type -> charmmtech.identity.v1.RevokeUserSessionResponse
-	43, // 43: charmmtech.identity.v1.IdentityService.GetUserMfa:output_type -> charmmtech.identity.v1.GetUserMfaResponse
-	44, // 44: charmmtech.identity.v1.IdentityService.UpdateUserMfa:output_type -> charmmtech.identity.v1.UpdateUserMfaResponse
-	45, // 45: charmmtech.identity.v1.IdentityService.AssignRolesToUser:output_type -> charmmtech.identity.v1.AssignRolesToUserResponse
-	46, // 46: charmmtech.identity.v1.IdentityService.RemoveRolesFromUser:output_type -> charmmtech.identity.v1.RemoveRolesFromUserResponse
-	47, // 47: charmmtech.identity.v1.IdentityService.AddUserToGroups:output_type -> charmmtech.identity.v1.AddUserToGroupsResponse
-	48, // 48: charmmtech.identity.v1.IdentityService.RemoveUserFromGroups:output_type -> charmmtech.identity.v1.RemoveUserFromGroupsResponse
-	49, // 49: charmmtech.identity.v1.IdentityService.GetRole:output_type -> charmmtech.identity.v1.GetRoleResponse
-	50, // 50: charmmtech.identity.v1.IdentityService.ListRoles:output_type -> charmmtech.identity.v1.ListRolesResponse
-	51, // 51: charmmtech.identity.v1.IdentityService.CreateRole:output_type -> charmmtech.identity.v1.CreateRoleResponse
-	52, // 52: charmmtech.identity.v1.IdentityService.UpdateRole:output_type -> charmmtech.identity.v1.UpdateRoleResponse
-	53, // 53: charmmtech.identity.v1.IdentityService.DeleteRole:output_type -> charmmtech.identity.v1.DeleteRoleResponse
-	54, // 54: charmmtech.identity.v1.IdentityService.GetGroup:output_type -> charmmtech.identity.v1.GetGroupResponse
-	55, // 55: charmmtech.identity.v1.IdentityService.ListGroups:output_type -> charmmtech.identity.v1.ListGroupsResponse
-	56, // 56: charmmtech.identity.v1.IdentityService.CreateGroup:output_type -> charmmtech.identity.v1.CreateGroupResponse
-	57, // 57: charmmtech.identity.v1.IdentityService.UpdateGroup:output_type -> charmmtech.identity.v1.UpdateGroupResponse
-	58, // 58: charmmtech.identity.v1.IdentityService.DeleteGroup:output_type -> charmmtech.identity.v1.DeleteGroupResponse
-	59, // 59: charmmtech.identity.v1.IdentityService.AssignRolesToGroup:output_type -> charmmtech.identity.v1.AssignRolesToGroupResponse
-	60, // 60: charmmtech.identity.v1.IdentityService.RemoveRolesFromGroup:output_type -> charmmtech.identity.v1.RemoveRolesFromGroupResponse
-	61, // 61: charmmtech.identity.v1.IdentityService.GetMyProfile:output_type -> charmmtech.identity.v1.GetMyProfileResponse
-	62, // 62: charmmtech.identity.v1.IdentityService.UpdateMyProfile:output_type -> charmmtech.identity.v1.UpdateMyProfileResponse
-	63, // 63: charmmtech.identity.v1.IdentityService.GetMyProfileCompletion:output_type -> charmmtech.identity.v1.GetMyProfileCompletionResponse
-	64, // 64: charmmtech.identity.v1.IdentityService.FindUserByPhone:output_type -> charmmtech.identity.v1.FindUserByPhoneResponse
-	65, // 65: charmmtech.identity.v1.IdentityService.MarkUserOnboardedByAgent:output_type -> charmmtech.identity.v1.MarkUserOnboardedByAgentResponse
-	66, // 66: charmmtech.identity.v1.IdentityService.ListMyOnboardedUsers:output_type -> charmmtech.identity.v1.ListMyOnboardedUsersResponse
-	67, // 67: charmmtech.identity.v1.IdentityService.GetAgentOnboardingLeaderboard:output_type -> charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponse
-	34, // [34:68] is the sub-list for method output_type
-	0,  // [0:34] is the sub-list for method input_type
+	33, // 33: charmmtech.identity.v1.IdentityService.ListAgentOnboardedUsers:input_type -> charmmtech.identity.v1.ListAgentOnboardedUsersRequest
+	34, // 34: charmmtech.identity.v1.IdentityService.GetAgentOnboardingLeaderboard:input_type -> charmmtech.identity.v1.GetAgentOnboardingLeaderboardRequest
+	35, // 35: charmmtech.identity.v1.IdentityService.GetUser:output_type -> charmmtech.identity.v1.GetUserResponse
+	36, // 36: charmmtech.identity.v1.IdentityService.ListUsers:output_type -> charmmtech.identity.v1.ListUsersResponse
+	37, // 37: charmmtech.identity.v1.IdentityService.CreateUser:output_type -> charmmtech.identity.v1.CreateUserResponse
+	38, // 38: charmmtech.identity.v1.IdentityService.UpdateUser:output_type -> charmmtech.identity.v1.UpdateUserResponse
+	39, // 39: charmmtech.identity.v1.IdentityService.DeleteUser:output_type -> charmmtech.identity.v1.DeleteUserResponse
+	40, // 40: charmmtech.identity.v1.IdentityService.SetUserEnabled:output_type -> charmmtech.identity.v1.SetUserEnabledResponse
+	41, // 41: charmmtech.identity.v1.IdentityService.SetUserPassword:output_type -> charmmtech.identity.v1.SetUserPasswordResponse
+	42, // 42: charmmtech.identity.v1.IdentityService.ListUserSessions:output_type -> charmmtech.identity.v1.ListUserSessionsResponse
+	43, // 43: charmmtech.identity.v1.IdentityService.RevokeUserSession:output_type -> charmmtech.identity.v1.RevokeUserSessionResponse
+	44, // 44: charmmtech.identity.v1.IdentityService.GetUserMfa:output_type -> charmmtech.identity.v1.GetUserMfaResponse
+	45, // 45: charmmtech.identity.v1.IdentityService.UpdateUserMfa:output_type -> charmmtech.identity.v1.UpdateUserMfaResponse
+	46, // 46: charmmtech.identity.v1.IdentityService.AssignRolesToUser:output_type -> charmmtech.identity.v1.AssignRolesToUserResponse
+	47, // 47: charmmtech.identity.v1.IdentityService.RemoveRolesFromUser:output_type -> charmmtech.identity.v1.RemoveRolesFromUserResponse
+	48, // 48: charmmtech.identity.v1.IdentityService.AddUserToGroups:output_type -> charmmtech.identity.v1.AddUserToGroupsResponse
+	49, // 49: charmmtech.identity.v1.IdentityService.RemoveUserFromGroups:output_type -> charmmtech.identity.v1.RemoveUserFromGroupsResponse
+	50, // 50: charmmtech.identity.v1.IdentityService.GetRole:output_type -> charmmtech.identity.v1.GetRoleResponse
+	51, // 51: charmmtech.identity.v1.IdentityService.ListRoles:output_type -> charmmtech.identity.v1.ListRolesResponse
+	52, // 52: charmmtech.identity.v1.IdentityService.CreateRole:output_type -> charmmtech.identity.v1.CreateRoleResponse
+	53, // 53: charmmtech.identity.v1.IdentityService.UpdateRole:output_type -> charmmtech.identity.v1.UpdateRoleResponse
+	54, // 54: charmmtech.identity.v1.IdentityService.DeleteRole:output_type -> charmmtech.identity.v1.DeleteRoleResponse
+	55, // 55: charmmtech.identity.v1.IdentityService.GetGroup:output_type -> charmmtech.identity.v1.GetGroupResponse
+	56, // 56: charmmtech.identity.v1.IdentityService.ListGroups:output_type -> charmmtech.identity.v1.ListGroupsResponse
+	57, // 57: charmmtech.identity.v1.IdentityService.CreateGroup:output_type -> charmmtech.identity.v1.CreateGroupResponse
+	58, // 58: charmmtech.identity.v1.IdentityService.UpdateGroup:output_type -> charmmtech.identity.v1.UpdateGroupResponse
+	59, // 59: charmmtech.identity.v1.IdentityService.DeleteGroup:output_type -> charmmtech.identity.v1.DeleteGroupResponse
+	60, // 60: charmmtech.identity.v1.IdentityService.AssignRolesToGroup:output_type -> charmmtech.identity.v1.AssignRolesToGroupResponse
+	61, // 61: charmmtech.identity.v1.IdentityService.RemoveRolesFromGroup:output_type -> charmmtech.identity.v1.RemoveRolesFromGroupResponse
+	62, // 62: charmmtech.identity.v1.IdentityService.GetMyProfile:output_type -> charmmtech.identity.v1.GetMyProfileResponse
+	63, // 63: charmmtech.identity.v1.IdentityService.UpdateMyProfile:output_type -> charmmtech.identity.v1.UpdateMyProfileResponse
+	64, // 64: charmmtech.identity.v1.IdentityService.GetMyProfileCompletion:output_type -> charmmtech.identity.v1.GetMyProfileCompletionResponse
+	65, // 65: charmmtech.identity.v1.IdentityService.FindUserByPhone:output_type -> charmmtech.identity.v1.FindUserByPhoneResponse
+	66, // 66: charmmtech.identity.v1.IdentityService.MarkUserOnboardedByAgent:output_type -> charmmtech.identity.v1.MarkUserOnboardedByAgentResponse
+	67, // 67: charmmtech.identity.v1.IdentityService.ListMyOnboardedUsers:output_type -> charmmtech.identity.v1.ListMyOnboardedUsersResponse
+	68, // 68: charmmtech.identity.v1.IdentityService.ListAgentOnboardedUsers:output_type -> charmmtech.identity.v1.ListAgentOnboardedUsersResponse
+	69, // 69: charmmtech.identity.v1.IdentityService.GetAgentOnboardingLeaderboard:output_type -> charmmtech.identity.v1.GetAgentOnboardingLeaderboardResponse
+	35, // [35:70] is the sub-list for method output_type
+	0,  // [0:35] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name

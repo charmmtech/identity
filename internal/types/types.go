@@ -89,5 +89,6 @@ type IdentityService interface {
 	FindUserByPhone(context.Context, *connect.Request[identityv1.FindUserByPhoneRequest]) (*identityv1.FindUserByPhoneResponse, error)
 	MarkUserOnboardedByAgent(context.Context, *connect.Request[identityv1.MarkUserOnboardedByAgentRequest]) (*identityv1.MarkUserOnboardedByAgentResponse, error)
 	ListMyOnboardedUsers(context.Context, *connect.Request[identityv1.ListMyOnboardedUsersRequest]) (*identityv1.ListMyOnboardedUsersResponse, error)
+	ListAgentOnboardedUsers(context.Context, *connect.Request[identityv1.ListAgentOnboardedUsersRequest]) (*identityv1.ListAgentOnboardedUsersResponse, error)
 	GetAgentOnboardingLeaderboard(context.Context, *connect.Request[identityv1.GetAgentOnboardingLeaderboardRequest]) (*identityv1.GetAgentOnboardingLeaderboardResponse, error)
 }

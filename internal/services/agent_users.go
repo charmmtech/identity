@@ -209,7 +209,7 @@ func (service *identityService) ListMyOnboardedUsers(ctx context.Context, in *co
 	if err != nil {
 		return nil, err
 	}
-	filtered, err := service.usersOnboardedBy(ctx, agentID)
+	filtered, err := service.usersOnboardedBy(ctx, agentID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -235,8 +235,8 @@ func (service *identityService) ListMyOnboardedUsers(ctx context.Context, in *co
 // returns only the first 100.
 const userPageSize = 100
 
-// usersOnboardedBy returns every customer linked to the agent.
-func (service *identityService) usersOnboardedBy(ctx context.Context, agentID string) ([]*identityv1.AgentUserSummary, error) {
+// usersOnboardedBy returns every customer linked to the agent, or only those visible allows.
+func (service *identityService) usersOnboardedBy(ctx context.Context, agentID string, visible func(*identityv1.User) bool) ([]*identityv1.AgentUserSummary, error) {
 	onboarded := make([]*identityv1.AgentUserSummary, 0)
 	for page := int32(0); ; page++ {
 		// Roles cost extra Keycloak calls per account, so load them only for the agent's own users.
@@ -245,7 +245,7 @@ func (service *identityService) usersOnboardedBy(ctx context.Context, agentID st
 			return nil, err
 		}
 		for _, user := range users {
-			if userAttribute(user, onboardedByAgentAttribute) != agentID {
+			if userAttribute(user, onboardedByAgentAttribute) != agentID || (visible != nil && !visible(user)) {
 				continue
 			}
 			full, err := service.repository.GetUser(ctx, user.GetId())
