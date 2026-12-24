@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -27,6 +28,10 @@ type agentOnboarding struct {
 // lives on the customer's Keycloak account (onboarded_by_agent_id, onboarded_at), so it reads every
 // account once. Staff only (authz).
 func (service *identityService) GetAgentOnboardingLeaderboard(ctx context.Context, in *connect.Request[identityv1.GetAgentOnboardingLeaderboardRequest]) (*identityv1.GetAgentOnboardingLeaderboardResponse, error) {
+	claims, err := limitedManager(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var from, to *time.Time
 	if in.Msg.GetFrom() != nil {
 		t := in.Msg.GetFrom().AsTime()
@@ -45,12 +50,17 @@ func (service *identityService) GetAgentOnboardingLeaderboard(ctx context.Contex
 	}
 
 	onboardings := make([]agentOnboarding, 0)
+	visible := map[string]bool{} // accounts the caller may see, agents among them
 	for page := int32(0); ; page++ {
 		users, err := service.repository.ListUsers(ctx, &identityv1.ListUsersRequest{Page: &commonv1.PageRequest{Page: page, Limit: userPageSize}})
 		if err != nil {
 			return nil, err
 		}
 		for _, user := range users {
+			if !canSee(claims, user) {
+				continue
+			}
+			visible[user.GetId()] = true
 			agentID := userAttribute(user, onboardedByAgentAttribute)
 			if agentID == "" {
 				continue
@@ -60,6 +70,9 @@ func (service *identityService) GetAgentOnboardingLeaderboard(ctx context.Contex
 		if len(users) < userPageSize {
 			break
 		}
+	}
+	if claims != nil {
+		onboardings = slices.DeleteFunc(onboardings, func(o agentOnboarding) bool { return !visible[o.agentID] })
 	}
 	return rankAgentOnboardings(onboardings, from, to, time.Now(), limit), nil
 }

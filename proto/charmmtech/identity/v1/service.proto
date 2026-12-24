@@ -49,5 +49,7 @@ service IdentityService {
   rpc FindUserByPhone(FindUserByPhoneRequest) returns (FindUserByPhoneResponse);
   rpc MarkUserOnboardedByAgent(MarkUserOnboardedByAgentRequest) returns (MarkUserOnboardedByAgentResponse);
   rpc ListMyOnboardedUsers(ListMyOnboardedUsersRequest) returns (ListMyOnboardedUsersResponse);
+  // Staff view of one agent's customers (console agent detail page).
+  rpc ListAgentOnboardedUsers(ListAgentOnboardedUsersRequest) returns (ListAgentOnboardedUsersResponse);
   rpc GetAgentOnboardingLeaderboard(GetAgentOnboardingLeaderboardRequest) returns (GetAgentOnboardingLeaderboardResponse);
 }
