@@ -39,6 +39,8 @@ func TestManagersOnlySeeTheirCountry(t *testing.T) {
 		person("gh-by-gh", "gh", onboardedByAgentAttribute, "agent-gh"),
 		person("ng-by-gh", "NG", onboardedByAgentAttribute, "agent-gh"),
 		person("gh-by-ng", "GH", onboardedByAgentAttribute, "agent-ng"),
+		person("nowhere-by-gh", "", onboardedByAgentAttribute, "agent-gh"),
+		person("nowhere-by-ng", "", onboardedByAgentAttribute, "agent-ng"),
 	}
 	for i := range 250 { // accounts abroad fill whole Keycloak pages
 		repo.users = append(repo.users, person(fmt.Sprintf("ng-%d", i), "NG"))
@@ -131,14 +133,44 @@ func TestManagersOnlySeeTheirCountry(t *testing.T) {
 	}
 
 	customers, err := service.ListAgentOnboardedUsers(manager, connect.NewRequest(&identityv1.ListAgentOnboardedUsersRequest{AgentUserId: "agent-gh"}))
-	if err != nil || len(customers.GetUsers()) != 1 || customers.GetUsers()[0].GetId() != "gh-by-gh" || customers.GetPagination().GetTotalItems() != 1 {
+	if err != nil || len(customers.GetUsers()) != 1 || customers.GetUsers()[0].GetId() != "gh-by-gh" || customers.GetPagination().GetTotalItems() != 1 || customers.GetWithoutCountry() != 1 {
 		t.Errorf("agent's customers: %v %v", customers, err)
 	}
 	board, err := service.GetAgentOnboardingLeaderboard(manager, connect.NewRequest(&identityv1.GetAgentOnboardingLeaderboardRequest{}))
-	if err != nil || board.GetTotalOnboarded() != 1 || len(board.GetEntries()) != 1 || board.GetEntries()[0].GetAgentId() != "agent-gh" {
+	// The customer with no country counts, though the list above doesn't show them.
+	if err != nil || board.GetTotalOnboarded() != 2 || len(board.GetEntries()) != 1 || board.GetEntries()[0].GetAgentId() != "agent-gh" {
 		t.Errorf("leaderboard: %v %v", board, err)
 	}
-	if board, err = service.GetAgentOnboardingLeaderboard(as("Root", ""), connect.NewRequest(&identityv1.GetAgentOnboardingLeaderboardRequest{})); err != nil || board.GetTotalOnboarded() != 3 {
+	if board, err = service.GetAgentOnboardingLeaderboard(as("Root", ""), connect.NewRequest(&identityv1.GetAgentOnboardingLeaderboardRequest{})); err != nil || board.GetTotalOnboarded() != 5 {
 		t.Errorf("Root's leaderboard: %v %v", board, err)
+	}
+}
+
+// Customers who sign up by phone have no country saved; their verified number places them.
+func TestManagersSeePhoneCustomersFromTheirCountry(t *testing.T) {
+	claims := &nextools.Claims{Id: "me", Country: "gh"}
+	for _, c := range []struct {
+		name       string
+		attributes []string
+		want       bool
+	}{
+		{"verified number at home", []string{"phoneNumber", "+233241234567", "phoneNumberVerified", "true"}, true},
+		{"older attribute", []string{"phone_number", "233241234567", "phoneNumberVerified", "true"}, true},
+		{"verified number abroad", []string{"phoneNumber", "+2348031234567", "phoneNumberVerified", "true"}, false},
+		{"number not verified", []string{"phoneNumber", "+233241234567"}, false},
+		{"saved country wins over the number", []string{"country", "NG", "phoneNumber", "+233241234567", "phoneNumberVerified", "true"}, false},
+		{"not a real number", []string{"phoneNumber", "0241234567", "phoneNumberVerified", "true"}, false},
+		{"no number", []string{"phoneNumberVerified", "true"}, false},
+	} {
+		user := &identityv1.User{Id: "c1", Enabled: true, Roles: []string{"User"}, Attributes: attrs(c.attributes...)}
+		if got := canSee(claims, user); got != c.want {
+			t.Errorf("%s: canSee = %v, want %v", c.name, got, c.want)
+		}
+		if err := manageable(claims, user); err == nil {
+			t.Errorf("%s: a manager may change an account with no saved country", c.name)
+		}
+	}
+	if canSee(&nextools.Claims{Id: "me"}, &identityv1.User{Id: "c1", Attributes: attrs("phoneNumber", "+233241234567", "phoneNumberVerified", "true")}) {
+		t.Error("a manager with no country sees a customer")
 	}
 }

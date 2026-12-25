@@ -57,6 +57,9 @@ message ListAgentOnboardedUsersResponse {
   charmmtech.common.v1.PageResponse pagination = 2;
   // Of all the agent's customers, those whose phone number is verified.
   int32 verified = 3;
+  // Customers left out of users and pagination because their account has no country, so only a super
+  // admin may open it. Always 0 for a super admin.
+  int32 without_country = 4;
 }
 
 // Ranks agents by the customers they onboarded in a period (console leaderboard). Staff only.

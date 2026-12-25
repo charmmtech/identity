@@ -26,7 +26,16 @@ func (service *identityService) ListAgentOnboardedUsers(ctx context.Context, in 
 	if err := service.requireVisible(ctx, agentID); err != nil {
 		return nil, err
 	}
-	users, err := service.usersOnboardedBy(ctx, agentID, func(user *identityv1.User) bool { return canSee(claims, user) })
+	withoutCountry := int32(0) // counted, but only Root may see who they are
+	users, err := service.usersOnboardedBy(ctx, agentID, func(user *identityv1.User) bool {
+		if canSee(claims, user) {
+			return true
+		}
+		if userAttribute(user, "country") == "" {
+			withoutCountry++
+		}
+		return false
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +68,7 @@ func (service *identityService) ListAgentOnboardedUsers(ctx context.Context, in 
 			Page: int32(page), Limit: int32(limit),
 			TotalItems: int32(total), TotalPages: int32((total + limit - 1) / limit),
 		},
-		Verified: verified,
+		Verified:       verified,
+		WithoutCountry: withoutCountry,
 	}, nil
 }

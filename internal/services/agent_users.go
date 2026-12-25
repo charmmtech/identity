@@ -184,13 +184,26 @@ func (service *identityService) MarkUserOnboardedByAgent(ctx context.Context, in
 	if owner != "" && owner != agentID {
 		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("this user is already linked to another agent"))
 	}
-	if owner == "" {
+	// An agent signs people up where they work. Without a country, managers can't see the customer.
+	// The agent's comes from their own token; one the customer already has is never replaced.
+	country := ""
+	if userAttribute(user, attrCountry) == "" {
+		if claims, claimsErr := agentClaims(ctx); claimsErr == nil {
+			country = strings.ToUpper(strings.TrimSpace(claims.Country))
+		}
+	}
+	if owner == "" || country != "" {
 		attributes := user.GetAttributes()
 		if attributes == nil {
 			attributes = map[string]*identityv1.AttributeValues{}
 		}
-		attributes[onboardedByAgentAttribute] = &identityv1.AttributeValues{Values: []string{agentID}}
-		attributes["onboarded_at"] = &identityv1.AttributeValues{Values: []string{time.Now().UTC().Format(time.RFC3339)}}
+		if owner == "" {
+			attributes[onboardedByAgentAttribute] = &identityv1.AttributeValues{Values: []string{agentID}}
+			attributes["onboarded_at"] = &identityv1.AttributeValues{Values: []string{time.Now().UTC().Format(time.RFC3339)}}
+		}
+		if country != "" {
+			attributes[attrCountry] = &identityv1.AttributeValues{Values: []string{country}}
+		}
 		updated, updateErr := service.repository.UpdateUser(ctx, &identityv1.UpdateUserRequest{Id: user.GetId(), User: &identityv1.UserRequest{
 			Username: user.GetUsername(), Email: user.GetEmail(), EmailVerified: user.GetEmailVerified(),
 			FirstName: user.GetFirstName(), LastName: user.GetLastName(), Enabled: user.GetEnabled(),

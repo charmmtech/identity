@@ -57,10 +57,13 @@ func (service *identityService) GetAgentOnboardingLeaderboard(ctx context.Contex
 			return nil, err
 		}
 		for _, user := range users {
-			if !canSee(claims, user) {
+			if canSee(claims, user) {
+				visible[user.GetId()] = true
+			} else if userAttribute(user, "country") != "" {
 				continue
 			}
-			visible[user.GetId()] = true
+			// Some customers have no country saved. A manager may not be able to open those accounts, but
+			// they still count for the agent: the board only returns numbers.
 			agentID := userAttribute(user, onboardedByAgentAttribute)
 			if agentID == "" {
 				continue
