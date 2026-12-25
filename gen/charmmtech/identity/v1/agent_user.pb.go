@@ -483,9 +483,12 @@ type ListAgentOnboardedUsersResponse struct {
 	Users      []*AgentUserSummary `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
 	Pagination *v1.PageResponse    `protobuf:"bytes,2,opt,name=pagination,proto3" json:"pagination,omitempty"`
 	// Of all the agent's customers, those whose phone number is verified.
-	Verified      int32 `protobuf:"varint,3,opt,name=verified,proto3" json:"verified,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Verified int32 `protobuf:"varint,3,opt,name=verified,proto3" json:"verified,omitempty"`
+	// Customers left out of users and pagination because their account has no country, so only a super
+	// admin may open it. Always 0 for a super admin.
+	WithoutCountry int32 `protobuf:"varint,4,opt,name=without_country,json=withoutCountry,proto3" json:"without_country,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListAgentOnboardedUsersResponse) Reset() {
@@ -535,6 +538,13 @@ func (x *ListAgentOnboardedUsersResponse) GetPagination() *v1.PageResponse {
 func (x *ListAgentOnboardedUsersResponse) GetVerified() int32 {
 	if x != nil {
 		return x.Verified
+	}
+	return 0
+}
+
+func (x *ListAgentOnboardedUsersResponse) GetWithoutCountry() int32 {
+	if x != nil {
+		return x.WithoutCountry
 	}
 	return 0
 }
@@ -785,13 +795,14 @@ const file_charmmtech_identity_v1_agent_user_proto_rawDesc = "" +
 	"\ragent_user_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\vagentUserId\x12A\n" +
 	"\n" +
 	"pagination\x18\x02 \x01(\v2!.charmmtech.common.v1.PageRequestR\n" +
-	"pagination\"\xc1\x01\n" +
+	"pagination\"\xea\x01\n" +
 	"\x1fListAgentOnboardedUsersResponse\x12>\n" +
 	"\x05users\x18\x01 \x03(\v2(.charmmtech.identity.v1.AgentUserSummaryR\x05users\x12B\n" +
 	"\n" +
 	"pagination\x18\x02 \x01(\v2\".charmmtech.common.v1.PageResponseR\n" +
 	"pagination\x12\x1a\n" +
-	"\bverified\x18\x03 \x01(\x05R\bverified\"\x98\x01\n" +
+	"\bverified\x18\x03 \x01(\x05R\bverified\x12'\n" +
+	"\x0fwithout_country\x18\x04 \x01(\x05R\x0ewithoutCountry\"\x98\x01\n" +
 	"$GetAgentOnboardingLeaderboardRequest\x12.\n" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
 	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x12\x14\n" +

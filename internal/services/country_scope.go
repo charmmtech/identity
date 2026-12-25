@@ -10,19 +10,39 @@ import (
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/nextools"
+	"github.com/nyaruka/phonenumbers"
 	"google.golang.org/protobuf/proto"
 )
 
 // Managers only ever see accounts in the country on their own token, never the one in a request
-// header. An account with no country can't be shown to be theirs, so only Root sees it.
+// header. Customers who sign up by phone have no country saved, so the number they verified decides
+// who may see them. An account with neither can't be shown to be theirs, so only Root sees it.
 
 func inCountryOf(claims *nextools.Claims, user *identityv1.User) bool {
 	return claims.Country != "" && strings.EqualFold(userAttribute(user, "country"), claims.Country)
 }
 
+// phoneInCountryOf places an account with no saved country by its SMS-verified number (+233 is GH).
+// It only opens reads: changing an account still needs a saved country (manageable).
+func phoneInCountryOf(claims *nextools.Claims, user *identityv1.User) bool {
+	if claims.Country == "" || strings.TrimSpace(userAttribute(user, attrCountry)) != "" ||
+		!strings.EqualFold(userAttribute(user, "phoneNumberVerified"), "true") {
+		return false
+	}
+	for _, name := range phoneAttributes {
+		forms := phoneForms(userAttribute(user, name))
+		if len(forms) == 0 {
+			continue
+		}
+		number, err := phonenumbers.Parse(forms[0], "")
+		return err == nil && strings.EqualFold(phonenumbers.GetRegionCodeForNumber(number), claims.Country)
+	}
+	return false
+}
+
 // canSee takes the claims limitedManager returned: nil means Root or one of our services.
 func canSee(claims *nextools.Claims, user *identityv1.User) bool {
-	return claims == nil || user.GetId() == claims.Id || inCountryOf(claims, user)
+	return claims == nil || user.GetId() == claims.Id || inCountryOf(claims, user) || phoneInCountryOf(claims, user)
 }
 
 // errUserNotFound is also the answer for an account abroad, so it doesn't reveal that it exists.

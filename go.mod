@@ -14,6 +14,7 @@ require (
 	github.com/Nerzal/gocloak/v13 v13.9.0
 	github.com/charmmtech/nextools v0.0.23
 	github.com/joho/godotenv v1.5.1
+	github.com/nyaruka/phonenumbers v1.8.0
 	golang.org/x/net v0.65.0
 	google.golang.org/protobuf v1.36.12
 	gorm.io/driver/sqlite v1.6.0
