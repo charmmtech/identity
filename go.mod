@@ -12,7 +12,7 @@ require (
 	connectrpc.com/grpcreflect v1.3.1
 	connectrpc.com/validate v0.9.0
 	github.com/Nerzal/gocloak/v13 v13.9.0
-	github.com/charmmtech/nextools v0.0.23
+	github.com/charmmtech/nextools v0.0.25
 	github.com/joho/godotenv v1.5.1
 	github.com/nyaruka/phonenumbers v1.8.0
 	golang.org/x/net v0.65.0
