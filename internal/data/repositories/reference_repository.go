@@ -289,3 +289,16 @@ func createdAt(u *identityv1.User) time.Time {
 	}
 	return u.GetCreatedAt().AsTime()
 }
+
+// GetUsersByID adds reference codes to the batch read, when the wrapped repository has one.
+func (r *referencedRepository) GetUsersByID(ctx context.Context, ids []string) ([]*identityv1.User, error) {
+	batch, ok := r.IdentityRepository.(types.UsersByIDReader)
+	if !ok {
+		return nil, fmt.Errorf("batch user reads are not supported")
+	}
+	users, err := batch.GetUsersByID(ctx, ids)
+	if err == nil {
+		r.withReferences(ctx, users...)
+	}
+	return users, err
+}

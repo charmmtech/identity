@@ -213,6 +213,16 @@ func (service *identityService) MarkUserOnboardedByAgent(ctx context.Context, in
 			return nil, updateErr
 		}
 		user = updated
+		agentCountry := ""
+		if claims, claimsErr := agentClaims(ctx); claimsErr == nil {
+			agentCountry = claims.Country
+		}
+		if strings.TrimSpace(agentCountry) == "" && service.onboardings != nil {
+			if agent, agentErr := service.repository.GetUser(ctx, agentID); agentErr == nil {
+				agentCountry = accountCountry(agent)
+			}
+		}
+		service.recordOnboarding(ctx, user, agentID, agentCountry)
 	}
 	return &identityv1.MarkUserOnboardedByAgentResponse{User: summaryForAgent(user, agentID)}, nil
 }

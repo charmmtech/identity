@@ -3577,6 +3577,96 @@ func (x *RemoveRolesFromGroupResponse) GetRoles() []*Role {
 	return nil
 }
 
+type GetUsersByIdsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 200 ids; duplicates and blanks are ignored.
+	Ids           []string `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUsersByIdsRequest) Reset() {
+	*x = GetUsersByIdsRequest{}
+	mi := &file_charmmtech_identity_v1_identity_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUsersByIdsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUsersByIdsRequest) ProtoMessage() {}
+
+func (x *GetUsersByIdsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_charmmtech_identity_v1_identity_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUsersByIdsRequest.ProtoReflect.Descriptor instead.
+func (*GetUsersByIdsRequest) Descriptor() ([]byte, []int) {
+	return file_charmmtech_identity_v1_identity_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *GetUsersByIdsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type GetUsersByIdsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In the order of the request. Roles and groups are not loaded.
+	Users         []*User `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUsersByIdsResponse) Reset() {
+	*x = GetUsersByIdsResponse{}
+	mi := &file_charmmtech_identity_v1_identity_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUsersByIdsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUsersByIdsResponse) ProtoMessage() {}
+
+func (x *GetUsersByIdsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_charmmtech_identity_v1_identity_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUsersByIdsResponse.ProtoReflect.Descriptor instead.
+func (*GetUsersByIdsResponse) Descriptor() ([]byte, []int) {
+	return file_charmmtech_identity_v1_identity_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *GetUsersByIdsResponse) GetUsers() []*User {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
 var File_charmmtech_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
@@ -3847,7 +3937,11 @@ const file_charmmtech_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"role_names\x18\x02 \x03(\tR\troleNames\"R\n" +
 	"\x1cRemoveRolesFromGroupResponse\x122\n" +
-	"\x05roles\x18\x01 \x03(\v2\x1c.charmmtech.identity.v1.RoleR\x05roles*\xc8\x01\n" +
+	"\x05roles\x18\x01 \x03(\v2\x1c.charmmtech.identity.v1.RoleR\x05roles\"(\n" +
+	"\x14GetUsersByIdsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"K\n" +
+	"\x15GetUsersByIdsResponse\x122\n" +
+	"\x05users\x18\x01 \x03(\v2\x1c.charmmtech.identity.v1.UserR\x05users*\xc8\x01\n" +
 	"\x14IdentityProviderType\x12&\n" +
 	"\"IDENTITY_PROVIDER_TYPE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fIDENTITY_PROVIDER_TYPE_KEYCLOAK\x10\x01\x12\x1e\n" +
@@ -3869,7 +3963,7 @@ func file_charmmtech_identity_v1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_charmmtech_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_charmmtech_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
+var file_charmmtech_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
 var file_charmmtech_identity_v1_identity_proto_goTypes = []any{
 	(IdentityProviderType)(0),            // 0: charmmtech.identity.v1.IdentityProviderType
 	(*ProviderRef)(nil),                  // 1: charmmtech.identity.v1.ProviderRef
@@ -3936,37 +4030,39 @@ var file_charmmtech_identity_v1_identity_proto_goTypes = []any{
 	(*AssignRolesToGroupResponse)(nil),   // 62: charmmtech.identity.v1.AssignRolesToGroupResponse
 	(*RemoveRolesFromGroupRequest)(nil),  // 63: charmmtech.identity.v1.RemoveRolesFromGroupRequest
 	(*RemoveRolesFromGroupResponse)(nil), // 64: charmmtech.identity.v1.RemoveRolesFromGroupResponse
-	nil,                                  // 65: charmmtech.identity.v1.User.AttributesEntry
-	nil,                                  // 66: charmmtech.identity.v1.UserRequest.AttributesEntry
-	nil,                                  // 67: charmmtech.identity.v1.Role.AttributesEntry
-	nil,                                  // 68: charmmtech.identity.v1.RoleRequest.AttributesEntry
-	nil,                                  // 69: charmmtech.identity.v1.Group.AttributesEntry
-	nil,                                  // 70: charmmtech.identity.v1.GroupRequest.AttributesEntry
-	nil,                                  // 71: charmmtech.identity.v1.Session.ClientsEntry
-	(*timestamppb.Timestamp)(nil),        // 72: google.protobuf.Timestamp
-	(*v1.PageRequest)(nil),               // 73: charmmtech.common.v1.PageRequest
-	(*v1.PageResponse)(nil),              // 74: charmmtech.common.v1.PageResponse
+	(*GetUsersByIdsRequest)(nil),         // 65: charmmtech.identity.v1.GetUsersByIdsRequest
+	(*GetUsersByIdsResponse)(nil),        // 66: charmmtech.identity.v1.GetUsersByIdsResponse
+	nil,                                  // 67: charmmtech.identity.v1.User.AttributesEntry
+	nil,                                  // 68: charmmtech.identity.v1.UserRequest.AttributesEntry
+	nil,                                  // 69: charmmtech.identity.v1.Role.AttributesEntry
+	nil,                                  // 70: charmmtech.identity.v1.RoleRequest.AttributesEntry
+	nil,                                  // 71: charmmtech.identity.v1.Group.AttributesEntry
+	nil,                                  // 72: charmmtech.identity.v1.GroupRequest.AttributesEntry
+	nil,                                  // 73: charmmtech.identity.v1.Session.ClientsEntry
+	(*timestamppb.Timestamp)(nil),        // 74: google.protobuf.Timestamp
+	(*v1.PageRequest)(nil),               // 75: charmmtech.common.v1.PageRequest
+	(*v1.PageResponse)(nil),              // 76: charmmtech.common.v1.PageResponse
 }
 var file_charmmtech_identity_v1_identity_proto_depIdxs = []int32{
 	0,  // 0: charmmtech.identity.v1.ProviderRef.type:type_name -> charmmtech.identity.v1.IdentityProviderType
 	1,  // 1: charmmtech.identity.v1.User.provider:type_name -> charmmtech.identity.v1.ProviderRef
-	65, // 2: charmmtech.identity.v1.User.attributes:type_name -> charmmtech.identity.v1.User.AttributesEntry
-	72, // 3: charmmtech.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	67, // 2: charmmtech.identity.v1.User.attributes:type_name -> charmmtech.identity.v1.User.AttributesEntry
+	74, // 3: charmmtech.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
 	7,  // 4: charmmtech.identity.v1.User.group_details:type_name -> charmmtech.identity.v1.Group
-	66, // 5: charmmtech.identity.v1.UserRequest.attributes:type_name -> charmmtech.identity.v1.UserRequest.AttributesEntry
+	68, // 5: charmmtech.identity.v1.UserRequest.attributes:type_name -> charmmtech.identity.v1.UserRequest.AttributesEntry
 	1,  // 6: charmmtech.identity.v1.Role.provider:type_name -> charmmtech.identity.v1.ProviderRef
-	67, // 7: charmmtech.identity.v1.Role.attributes:type_name -> charmmtech.identity.v1.Role.AttributesEntry
-	68, // 8: charmmtech.identity.v1.RoleRequest.attributes:type_name -> charmmtech.identity.v1.RoleRequest.AttributesEntry
+	69, // 7: charmmtech.identity.v1.Role.attributes:type_name -> charmmtech.identity.v1.Role.AttributesEntry
+	70, // 8: charmmtech.identity.v1.RoleRequest.attributes:type_name -> charmmtech.identity.v1.RoleRequest.AttributesEntry
 	1,  // 9: charmmtech.identity.v1.Group.provider:type_name -> charmmtech.identity.v1.ProviderRef
-	69, // 10: charmmtech.identity.v1.Group.attributes:type_name -> charmmtech.identity.v1.Group.AttributesEntry
-	70, // 11: charmmtech.identity.v1.GroupRequest.attributes:type_name -> charmmtech.identity.v1.GroupRequest.AttributesEntry
-	71, // 12: charmmtech.identity.v1.Session.clients:type_name -> charmmtech.identity.v1.Session.ClientsEntry
-	72, // 13: charmmtech.identity.v1.Session.started_at:type_name -> google.protobuf.Timestamp
-	72, // 14: charmmtech.identity.v1.Session.last_accessed_at:type_name -> google.protobuf.Timestamp
+	71, // 10: charmmtech.identity.v1.Group.attributes:type_name -> charmmtech.identity.v1.Group.AttributesEntry
+	72, // 11: charmmtech.identity.v1.GroupRequest.attributes:type_name -> charmmtech.identity.v1.GroupRequest.AttributesEntry
+	73, // 12: charmmtech.identity.v1.Session.clients:type_name -> charmmtech.identity.v1.Session.ClientsEntry
+	74, // 13: charmmtech.identity.v1.Session.started_at:type_name -> google.protobuf.Timestamp
+	74, // 14: charmmtech.identity.v1.Session.last_accessed_at:type_name -> google.protobuf.Timestamp
 	2,  // 15: charmmtech.identity.v1.GetUserResponse.user:type_name -> charmmtech.identity.v1.User
-	73, // 16: charmmtech.identity.v1.ListUsersRequest.page:type_name -> charmmtech.common.v1.PageRequest
+	75, // 16: charmmtech.identity.v1.ListUsersRequest.page:type_name -> charmmtech.common.v1.PageRequest
 	2,  // 17: charmmtech.identity.v1.ListUsersResponse.users:type_name -> charmmtech.identity.v1.User
-	74, // 18: charmmtech.identity.v1.ListUsersResponse.page:type_name -> charmmtech.common.v1.PageResponse
+	76, // 18: charmmtech.identity.v1.ListUsersResponse.page:type_name -> charmmtech.common.v1.PageResponse
 	4,  // 19: charmmtech.identity.v1.CreateUserRequest.user:type_name -> charmmtech.identity.v1.UserRequest
 	2,  // 20: charmmtech.identity.v1.CreateUserResponse.user:type_name -> charmmtech.identity.v1.User
 	4,  // 21: charmmtech.identity.v1.UpdateUserRequest.user:type_name -> charmmtech.identity.v1.UserRequest
@@ -3980,34 +4076,35 @@ var file_charmmtech_identity_v1_identity_proto_depIdxs = []int32{
 	7,  // 29: charmmtech.identity.v1.AddUserToGroupsResponse.groups:type_name -> charmmtech.identity.v1.Group
 	7,  // 30: charmmtech.identity.v1.RemoveUserFromGroupsResponse.groups:type_name -> charmmtech.identity.v1.Group
 	5,  // 31: charmmtech.identity.v1.GetRoleResponse.role:type_name -> charmmtech.identity.v1.Role
-	73, // 32: charmmtech.identity.v1.ListRolesRequest.page:type_name -> charmmtech.common.v1.PageRequest
+	75, // 32: charmmtech.identity.v1.ListRolesRequest.page:type_name -> charmmtech.common.v1.PageRequest
 	5,  // 33: charmmtech.identity.v1.ListRolesResponse.roles:type_name -> charmmtech.identity.v1.Role
-	74, // 34: charmmtech.identity.v1.ListRolesResponse.page:type_name -> charmmtech.common.v1.PageResponse
+	76, // 34: charmmtech.identity.v1.ListRolesResponse.page:type_name -> charmmtech.common.v1.PageResponse
 	6,  // 35: charmmtech.identity.v1.CreateRoleRequest.role:type_name -> charmmtech.identity.v1.RoleRequest
 	5,  // 36: charmmtech.identity.v1.CreateRoleResponse.role:type_name -> charmmtech.identity.v1.Role
 	6,  // 37: charmmtech.identity.v1.UpdateRoleRequest.role:type_name -> charmmtech.identity.v1.RoleRequest
 	5,  // 38: charmmtech.identity.v1.UpdateRoleResponse.role:type_name -> charmmtech.identity.v1.Role
 	7,  // 39: charmmtech.identity.v1.GetGroupResponse.group:type_name -> charmmtech.identity.v1.Group
-	73, // 40: charmmtech.identity.v1.ListGroupsRequest.page:type_name -> charmmtech.common.v1.PageRequest
+	75, // 40: charmmtech.identity.v1.ListGroupsRequest.page:type_name -> charmmtech.common.v1.PageRequest
 	7,  // 41: charmmtech.identity.v1.ListGroupsResponse.groups:type_name -> charmmtech.identity.v1.Group
-	74, // 42: charmmtech.identity.v1.ListGroupsResponse.page:type_name -> charmmtech.common.v1.PageResponse
+	76, // 42: charmmtech.identity.v1.ListGroupsResponse.page:type_name -> charmmtech.common.v1.PageResponse
 	8,  // 43: charmmtech.identity.v1.CreateGroupRequest.group:type_name -> charmmtech.identity.v1.GroupRequest
 	7,  // 44: charmmtech.identity.v1.CreateGroupResponse.group:type_name -> charmmtech.identity.v1.Group
 	8,  // 45: charmmtech.identity.v1.UpdateGroupRequest.group:type_name -> charmmtech.identity.v1.GroupRequest
 	7,  // 46: charmmtech.identity.v1.UpdateGroupResponse.group:type_name -> charmmtech.identity.v1.Group
 	5,  // 47: charmmtech.identity.v1.AssignRolesToGroupResponse.roles:type_name -> charmmtech.identity.v1.Role
 	5,  // 48: charmmtech.identity.v1.RemoveRolesFromGroupResponse.roles:type_name -> charmmtech.identity.v1.Role
-	3,  // 49: charmmtech.identity.v1.User.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
-	3,  // 50: charmmtech.identity.v1.UserRequest.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
-	3,  // 51: charmmtech.identity.v1.Role.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
-	3,  // 52: charmmtech.identity.v1.RoleRequest.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
-	3,  // 53: charmmtech.identity.v1.Group.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
-	3,  // 54: charmmtech.identity.v1.GroupRequest.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
-	55, // [55:55] is the sub-list for method output_type
-	55, // [55:55] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	2,  // 49: charmmtech.identity.v1.GetUsersByIdsResponse.users:type_name -> charmmtech.identity.v1.User
+	3,  // 50: charmmtech.identity.v1.User.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
+	3,  // 51: charmmtech.identity.v1.UserRequest.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
+	3,  // 52: charmmtech.identity.v1.Role.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
+	3,  // 53: charmmtech.identity.v1.RoleRequest.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
+	3,  // 54: charmmtech.identity.v1.Group.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
+	3,  // 55: charmmtech.identity.v1.GroupRequest.AttributesEntry.value:type_name -> charmmtech.identity.v1.AttributeValues
+	56, // [56:56] is the sub-list for method output_type
+	56, // [56:56] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_charmmtech_identity_v1_identity_proto_init() }
@@ -4021,7 +4118,7 @@ func file_charmmtech_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_charmmtech_identity_v1_identity_proto_rawDesc), len(file_charmmtech_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   71,
+			NumMessages:   73,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

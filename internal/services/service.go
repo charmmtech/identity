@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
@@ -14,6 +15,10 @@ import (
 type identityService struct {
 	repository types.IdentityRepository
 	agents     AgentApprover
+
+	// onboardings mirrors agent onboardings for the leaderboard; nil without a database.
+	onboardings      types.OnboardingStore
+	onboardingsReady atomic.Bool
 }
 
 func (service *identityService) GetUser(ctx context.Context, req *connect.Request[identityv1.GetUserRequest]) (*identityv1.GetUserResponse, error) {

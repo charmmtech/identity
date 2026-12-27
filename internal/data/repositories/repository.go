@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	commonv1 "buf.build/gen/go/charmmtech/common/protocolbuffers/go/charmmtech/common/v1"
@@ -25,6 +26,11 @@ type keycloakRepository struct {
 	clientID     string
 	clientSecret string
 	realm        string
+
+	// The admin token is reused until shortly before it expires, instead of logging in on every call.
+	tokenMu      sync.Mutex
+	token        string
+	tokenExpires time.Time
 }
 
 // VerifyUserAccessToken asks Keycloak's userinfo endpoint to validate the customer's OTP token.
@@ -845,15 +851,37 @@ func (repository *keycloakRepository) findRoleByName(ctx context.Context, token 
 	return nil, fmt.Errorf("role %q not found", trimmedName)
 }
 
+// adminTokenMargin is how long before expiry a cached admin token is replaced, so a call that starts
+// just before expiry doesn't reach Keycloak with a dead token.
+const adminTokenMargin = 30 * time.Second
+
 func (repository *keycloakRepository) loginAdmin(ctx context.Context) (string, error) {
+	repository.tokenMu.Lock()
+	defer repository.tokenMu.Unlock()
+	if repository.token != "" && time.Now().Before(repository.tokenExpires) {
+		return repository.token, nil
+	}
 	jwtToken, err := repository.client.LoginClient(ctx, repository.clientID, repository.clientSecret, repository.realm)
 	if err != nil {
 		return "", err
 	}
+	repository.token = jwtToken.AccessToken
+	repository.tokenExpires = time.Now().Add(time.Duration(jwtToken.ExpiresIn)*time.Second - adminTokenMargin)
 	return jwtToken.AccessToken, nil
 }
 
+// forgetAdminToken drops the cached token, e.g. after Keycloak refused it.
+func (repository *keycloakRepository) forgetAdminToken() {
+	repository.tokenMu.Lock()
+	repository.token = ""
+	repository.tokenMu.Unlock()
+}
+
 func (repository *keycloakRepository) internal(err error) error {
+	var apiErr *gocloak.APIError
+	if errors.As(err, &apiErr) && apiErr.Code == http.StatusUnauthorized {
+		repository.forgetAdminToken() // revoked or expired early: log in again on the next call
+	}
 	return connect.NewError(connect.CodeInternal, fmt.Errorf("keycloak provider error: %w", err))
 }
 
@@ -971,4 +999,56 @@ func isDefaultKeycloakRole(roleName string, realm string) bool {
 		return true
 	}
 	return strings.EqualFold(roleName, "default-roles-"+realm)
+}
+
+// usersByIDWorkers is how many accounts GetUsersByID reads from Keycloak at once.
+const usersByIDWorkers = 8
+
+// GetUsersByID reads several accounts with one admin token and without their roles or groups, which
+// cost two more Keycloak calls per account. Accounts that don't exist are left out; the rest keep
+// the order of ids.
+func (repository *keycloakRepository) GetUsersByID(ctx context.Context, ids []string) ([]*identityv1.User, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	token, err := repository.loginAdmin(ctx)
+	if err != nil {
+		return nil, repository.internal(err)
+	}
+	found := make([]*identityv1.User, len(ids))
+	errs := make([]error, len(ids))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < min(usersByIDWorkers, len(ids)); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				kcUser, err := repository.client.GetUserByID(ctx, token, repository.realm, ids[i])
+				if err != nil {
+					var apiErr *gocloak.APIError
+					if !errors.As(err, &apiErr) || apiErr.Code != http.StatusNotFound {
+						errs[i] = repository.internal(err)
+					}
+					continue
+				}
+				found[i] = utils.UserFromKeycloak(kcUser, repository.realm, nil, nil, nil)
+			}
+		}()
+	}
+	for i := range ids {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	users := make([]*identityv1.User, 0, len(ids))
+	for i, user := range found {
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		if user != nil {
+			users = append(users, user)
+		}
+	}
+	return users, nil
 }

@@ -52,4 +52,7 @@ service IdentityService {
   // Staff view of one agent's customers (console agent detail page).
   rpc ListAgentOnboardedUsers(ListAgentOnboardedUsersRequest) returns (ListAgentOnboardedUsersResponse);
   rpc GetAgentOnboardingLeaderboard(GetAgentOnboardingLeaderboardRequest) returns (GetAgentOnboardingLeaderboardResponse);
+  // GetUsersByIds reads several accounts at once, without roles or groups. Accounts that don't exist
+  // or that the caller may not see are left out.
+  rpc GetUsersByIds(GetUsersByIdsRequest) returns (GetUsersByIdsResponse);
 }
