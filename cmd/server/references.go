@@ -15,15 +15,16 @@ import (
 // withUserReferences connects the identity database (DB.* env vars) and wraps the
 // Keycloak repository so users carry sequential reference codes (USR-000123,
 // AGT-000007, ...). Without DB.TYPE the service runs as before, without codes.
-func withUserReferences(repo types.IdentityRepository) types.IdentityRepository {
+// It also returns the database, or nil without one.
+func withUserReferences(repo types.IdentityRepository) (types.IdentityRepository, *gorm.DB) {
 	if os.Getenv("DB.TYPE") == "" {
 		logger.Warn("⚠️ DB.TYPE is not set: users will have no reference codes")
-		return repo
+		return repo, nil
 	}
 	db := nextools.NewDatabase(
 		cfg.Gorm(),
 		nextools.WithLogger(logger),
-		nextools.WithModels(&models.UserReference{}),
+		nextools.WithModels(&models.UserReference{}, &models.AgentOnboarding{}),
 	)
 	db.Connect()
 	engine := db.GetEngine().(*gorm.DB)
@@ -48,5 +49,5 @@ func withUserReferences(repo types.IdentityRepository) types.IdentityRepository 
 		}
 	}()
 
-	return repositories.NewReferencedIdentityRepository(repo, store)
+	return repositories.NewReferencedIdentityRepository(repo, store), engine
 }

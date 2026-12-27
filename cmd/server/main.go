@@ -61,7 +61,7 @@ func main() {
 
 	goCloak := gocloak.NewClient(os.Getenv("KEYCLOAK.URL"))
 	repo := repositories.NewKeycloakIdentityRepository(goCloak)
-	repo = withUserReferences(repo)
+	repo, engine := withUserReferences(repo)
 	partnersURL := os.Getenv("PARTNERS.URL")
 	if partnersURL == "" {
 		// The partners container's address on the shared Docker network.
@@ -69,6 +69,11 @@ func main() {
 	}
 	partnersClient := partnersv1connect.NewPartnerServiceClient(cfg.HttpClient(), partnersURL)
 	service := services.NewIdentityService(repo, services.NewPartnersAgentApprover(partnersClient))
+	if engine != nil {
+		// The agent leaderboard counts onboardings from this table instead of reading every account.
+		services.SetOnboardingStore(service, repositories.NewOnboardingStore(engine))
+		go services.RunOnboardingSync(context.Background(), service, 6*time.Hour)
+	}
 	server := servers.NewIdentityServer(service)
 
 	mux := http.NewServeMux()

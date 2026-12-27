@@ -360,3 +360,13 @@ message RemoveRolesFromGroupRequest {
 message RemoveRolesFromGroupResponse {
   repeated Role roles = 1;
 }
+
+message GetUsersByIdsRequest {
+  // At most 200 ids; duplicates and blanks are ignored.
+  repeated string ids = 1;
+}
+
+message GetUsersByIdsResponse {
+  // In the order of the request. Roles and groups are not loaded.
+  repeated User users = 1;
+}

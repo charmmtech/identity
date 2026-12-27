@@ -97,6 +97,7 @@ var Policy = map[string]Rule{
 
 	// Console leaderboard: staff read every agent's onboarding counts.
 	"GetAgentOnboardingLeaderboard": read,
+	"GetUsersByIds":                 read,
 	// Console agent detail page: staff read one agent's customers.
 	"ListAgentOnboardedUsers": read,
 }

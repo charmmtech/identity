@@ -2,9 +2,11 @@ package types
 
 import (
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
+	"github.com/charmmtech/identity/internal/data/models"
 )
 
 type IdentityRepository interface {
@@ -91,4 +93,36 @@ type IdentityService interface {
 	ListMyOnboardedUsers(context.Context, *connect.Request[identityv1.ListMyOnboardedUsersRequest]) (*identityv1.ListMyOnboardedUsersResponse, error)
 	ListAgentOnboardedUsers(context.Context, *connect.Request[identityv1.ListAgentOnboardedUsersRequest]) (*identityv1.ListAgentOnboardedUsersResponse, error)
 	GetAgentOnboardingLeaderboard(context.Context, *connect.Request[identityv1.GetAgentOnboardingLeaderboardRequest]) (*identityv1.GetAgentOnboardingLeaderboardResponse, error)
+	GetUsersByIds(context.Context, *connect.Request[identityv1.GetUsersByIdsRequest]) (*identityv1.GetUsersByIdsResponse, error)
+}
+
+// UsersByIDReader is implemented by repositories that can read several accounts at once, without
+// their roles or groups.
+type UsersByIDReader interface {
+	GetUsersByID(ctx context.Context, ids []string) ([]*identityv1.User, error)
+}
+
+// OnboardingCountQuery picks the onboardings the agent leaderboard counts.
+type OnboardingCountQuery struct {
+	From *time.Time
+	To   *time.Time
+	// Country, when set, keeps agents placed in it and customers whose saved country is it or empty.
+	Country string
+	// AgentId, when set with Country, also keeps that agent wherever they are (the caller themselves).
+	AgentId string
+}
+
+// OnboardingCount is one agent's onboardings in a period.
+type OnboardingCount struct {
+	AgentId   string
+	Onboarded int64
+	Verified  int64
+	Last      *time.Time
+}
+
+// OnboardingStore keeps the agent onboardings the leaderboard counts.
+type OnboardingStore interface {
+	SaveOnboardings(ctx context.Context, rows []models.AgentOnboarding) error
+	DeleteOnboardingsSyncedBefore(ctx context.Context, before time.Time) error
+	CountOnboardings(ctx context.Context, q OnboardingCountQuery) ([]OnboardingCount, error)
 }

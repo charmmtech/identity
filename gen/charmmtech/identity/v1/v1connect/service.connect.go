@@ -136,6 +136,9 @@ const (
 	// IdentityServiceGetAgentOnboardingLeaderboardProcedure is the fully-qualified name of the
 	// IdentityService's GetAgentOnboardingLeaderboard RPC.
 	IdentityServiceGetAgentOnboardingLeaderboardProcedure = "/charmmtech.identity.v1.IdentityService/GetAgentOnboardingLeaderboard"
+	// IdentityServiceGetUsersByIdsProcedure is the fully-qualified name of the IdentityService's
+	// GetUsersByIds RPC.
+	IdentityServiceGetUsersByIdsProcedure = "/charmmtech.identity.v1.IdentityService/GetUsersByIds"
 )
 
 // IdentityServiceClient is a client for the charmmtech.identity.v1.IdentityService service.
@@ -179,6 +182,9 @@ type IdentityServiceClient interface {
 	// Staff view of one agent's customers (console agent detail page).
 	ListAgentOnboardedUsers(context.Context, *connect.Request[v1.ListAgentOnboardedUsersRequest]) (*connect.Response[v1.ListAgentOnboardedUsersResponse], error)
 	GetAgentOnboardingLeaderboard(context.Context, *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error)
+	// GetUsersByIds reads several accounts at once, without roles or groups. Accounts that don't exist
+	// or that the caller may not see are left out.
+	GetUsersByIds(context.Context, *connect.Request[v1.GetUsersByIdsRequest]) (*connect.Response[v1.GetUsersByIdsResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the charmmtech.identity.v1.IdentityService
@@ -402,6 +408,12 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("GetAgentOnboardingLeaderboard")),
 			connect.WithClientOptions(opts...),
 		),
+		getUsersByIds: connect.NewClient[v1.GetUsersByIdsRequest, v1.GetUsersByIdsResponse](
+			httpClient,
+			baseURL+IdentityServiceGetUsersByIdsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetUsersByIds")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -442,6 +454,7 @@ type identityServiceClient struct {
 	listMyOnboardedUsers          *connect.Client[v1.ListMyOnboardedUsersRequest, v1.ListMyOnboardedUsersResponse]
 	listAgentOnboardedUsers       *connect.Client[v1.ListAgentOnboardedUsersRequest, v1.ListAgentOnboardedUsersResponse]
 	getAgentOnboardingLeaderboard *connect.Client[v1.GetAgentOnboardingLeaderboardRequest, v1.GetAgentOnboardingLeaderboardResponse]
+	getUsersByIds                 *connect.Client[v1.GetUsersByIdsRequest, v1.GetUsersByIdsResponse]
 }
 
 // GetUser calls charmmtech.identity.v1.IdentityService.GetUser.
@@ -620,6 +633,11 @@ func (c *identityServiceClient) GetAgentOnboardingLeaderboard(ctx context.Contex
 	return c.getAgentOnboardingLeaderboard.CallUnary(ctx, req)
 }
 
+// GetUsersByIds calls charmmtech.identity.v1.IdentityService.GetUsersByIds.
+func (c *identityServiceClient) GetUsersByIds(ctx context.Context, req *connect.Request[v1.GetUsersByIdsRequest]) (*connect.Response[v1.GetUsersByIdsResponse], error) {
+	return c.getUsersByIds.CallUnary(ctx, req)
+}
+
 // IdentityServiceHandler is an implementation of the charmmtech.identity.v1.IdentityService
 // service.
 type IdentityServiceHandler interface {
@@ -662,6 +680,9 @@ type IdentityServiceHandler interface {
 	// Staff view of one agent's customers (console agent detail page).
 	ListAgentOnboardedUsers(context.Context, *connect.Request[v1.ListAgentOnboardedUsersRequest]) (*connect.Response[v1.ListAgentOnboardedUsersResponse], error)
 	GetAgentOnboardingLeaderboard(context.Context, *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error)
+	// GetUsersByIds reads several accounts at once, without roles or groups. Accounts that don't exist
+	// or that the caller may not see are left out.
+	GetUsersByIds(context.Context, *connect.Request[v1.GetUsersByIdsRequest]) (*connect.Response[v1.GetUsersByIdsResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -881,6 +902,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("GetAgentOnboardingLeaderboard")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceGetUsersByIdsHandler := connect.NewUnaryHandler(
+		IdentityServiceGetUsersByIdsProcedure,
+		svc.GetUsersByIds,
+		connect.WithSchema(identityServiceMethods.ByName("GetUsersByIds")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/charmmtech.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceGetUserProcedure:
@@ -953,6 +980,8 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceListAgentOnboardedUsersHandler.ServeHTTP(w, r)
 		case IdentityServiceGetAgentOnboardingLeaderboardProcedure:
 			identityServiceGetAgentOnboardingLeaderboardHandler.ServeHTTP(w, r)
+		case IdentityServiceGetUsersByIdsProcedure:
+			identityServiceGetUsersByIdsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1100,4 +1129,8 @@ func (UnimplementedIdentityServiceHandler) ListAgentOnboardedUsers(context.Conte
 
 func (UnimplementedIdentityServiceHandler) GetAgentOnboardingLeaderboard(context.Context, *connect.Request[v1.GetAgentOnboardingLeaderboardRequest]) (*connect.Response[v1.GetAgentOnboardingLeaderboardResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.GetAgentOnboardingLeaderboard is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetUsersByIds(context.Context, *connect.Request[v1.GetUsersByIdsRequest]) (*connect.Response[v1.GetUsersByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("charmmtech.identity.v1.IdentityService.GetUsersByIds is not implemented"))
 }

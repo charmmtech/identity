@@ -272,3 +272,11 @@ func (server *identityServer) RemoveRolesFromGroup(ctx context.Context, req *con
 func NewIdentityServer(service types.IdentityService) v1connect.IdentityServiceHandler {
 	return &identityServer{service: service}
 }
+
+func (server *identityServer) GetUsersByIds(ctx context.Context, req *connect.Request[identityv1.GetUsersByIdsRequest]) (*connect.Response[identityv1.GetUsersByIdsResponse], error) {
+	resp, err := server.service.GetUsersByIds(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(resp), nil
+}
