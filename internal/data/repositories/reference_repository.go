@@ -209,28 +209,10 @@ func (r *referencedRepository) UpdateOwnProfile(ctx context.Context, userID stri
 
 // BackfillReferences gives every existing Keycloak user without a code one,
 // oldest account first, so existing users are numbered in sign-up order.
-// On Postgres a session advisory lock keeps replicas from running it twice at once.
+// On Postgres an advisory lock keeps replicas from running it twice at once. The lock belongs to
+// the transaction that saves the codes, because behind PgBouncer a session is shared: a session
+// lock could be taken on one connection and never released on it.
 func BackfillReferences(ctx context.Context, inner types.IdentityRepository, store *ReferenceStore) (int, error) {
-	if store.postgres() {
-		conn, err := store.db.DB()
-		if err != nil {
-			return 0, err
-		}
-		c, err := conn.Conn(ctx)
-		if err != nil {
-			return 0, err
-		}
-		defer c.Close()
-		var locked bool
-		if err := c.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtext('identity:user-reference-backfill'))").Scan(&locked); err != nil {
-			return 0, err
-		}
-		if !locked {
-			return 0, nil // another replica is on it
-		}
-		defer c.ExecContext(context.Background(), "SELECT pg_advisory_unlock(hashtext('identity:user-reference-backfill'))")
-	}
-
 	const pageSize = 100
 	var all []*identityv1.User
 	for page := int32(0); ; page++ {
@@ -262,23 +244,59 @@ func BackfillReferences(ctx context.Context, inner types.IdentityRepository, sto
 	if err != nil {
 		return 0, err
 	}
-	assigned := 0
+	// Ask Keycloak for the roles first, so the transaction below stays short.
+	type missingUser struct{ id, prefix string }
+	var missing []missingUser
 	for _, u := range all {
 		if _, ok := known[u.GetId()]; ok || u.GetId() == "" {
 			continue
 		}
 		full, err := inner.GetUser(ctx, u.GetId())
 		if err != nil {
-			return assigned, err
+			return 0, err
 		}
-		prefix := models.ReferencePrefixForRoles(full.GetRoles())
-		if prefix == "" {
-			continue
+		if prefix := models.ReferencePrefixForRoles(full.GetRoles()); prefix != "" {
+			missing = append(missing, missingUser{id: u.GetId(), prefix: prefix})
 		}
-		if _, err := store.Assign(ctx, u.GetId(), prefix); err != nil {
-			return assigned, err
+	}
+	if len(missing) == 0 {
+		return 0, nil
+	}
+
+	assigned := 0
+	err = store.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		locked := NewReferenceStore(tx)
+		if locked.postgres() {
+			var got bool
+			if err := tx.Raw("SELECT pg_try_advisory_xact_lock(hashtext('identity:user-reference-backfill'))").Scan(&got).Error; err != nil {
+				return err
+			}
+			if !got {
+				return nil // another replica is on it
+			}
 		}
-		assigned++
+		// Some may have got a code while Keycloak was answering.
+		ids := make([]string, len(missing))
+		for i, m := range missing {
+			ids[i] = m.id
+		}
+		known, err := locked.Lookup(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for _, m := range missing {
+			if _, ok := known[m.id]; ok {
+				continue
+			}
+			if _, err := locked.Assign(ctx, m.id, m.prefix); err != nil {
+				return err
+			}
+			assigned++
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
 	}
 	return assigned, nil
 }
