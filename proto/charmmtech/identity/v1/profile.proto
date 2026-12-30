@@ -24,7 +24,7 @@ message GetMyProfileResponse {
 message UpdateMyProfileRequest {
   optional string first_name = 1;
   optional string last_name = 2;
-  // Changing the email marks it unverified.
+  // Ignored: only staff accounts use email. Older app versions still send it.
   optional string email = 3;
   // YYYY-MM-DD.
   optional string date_of_birth = 4;
@@ -36,7 +36,7 @@ message UpdateMyProfileResponse {
 
 // One step towards a complete profile.
 message ProfileCompletionItem {
-  // Stable key the app can map to a screen: phone, name, email, email_verified, date_of_birth, location.
+  // Stable key the app can map to a screen: phone, name, date_of_birth, location.
   string key = 1;
   string label = 2;
   // Short hint for what to do, shown while not done.

@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"net/mail"
 	"strings"
 	"time"
 
@@ -69,15 +68,8 @@ func (service *identityService) UpdateMyProfile(ctx context.Context, req *connec
 		}
 		change.LastName = req.Msg.LastName
 	}
-	if req.Msg.Email != nil {
-		email := strings.TrimSpace(req.Msg.GetEmail())
-		if email != "" {
-			if parsed, err := mail.ParseAddress(email); err != nil || parsed.Address != email {
-				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("enter a valid email address"))
-			}
-		}
-		change.Email = &email
-	}
+	// req.Msg.Email is ignored: only staff accounts use email, and staff emails are managed in the
+	// console. Older app versions still send the field.
 	if req.Msg.DateOfBirth != nil {
 		dob := strings.TrimSpace(req.Msg.GetDateOfBirth())
 		if dob != "" {
@@ -145,19 +137,14 @@ func profileResponse(user *identityv1.User) *identityv1.GetMyProfileResponse {
 
 // profileCompletion scores the profile. Weights add up to 100.
 func profileCompletion(user *identityv1.User) *identityv1.GetMyProfileCompletionResponse {
-	hasEmail := strings.TrimSpace(user.GetEmail()) != ""
 	items := []*identityv1.ProfileCompletionItem{
-		{Key: "phone", Label: "Verified phone number", Hint: "Sign in with your phone number", Weight: 20,
+		{Key: "phone", Label: "Verified phone number", Hint: "Sign in with your phone number", Weight: 25,
 			Done: attribute(user, attrPhoneNumber) != ""},
-		{Key: "name", Label: "Full name", Hint: "Add your first and last name", Weight: 25,
+		{Key: "name", Label: "Full name", Hint: "Add your first and last name", Weight: 30,
 			Done: strings.TrimSpace(user.GetFirstName()) != "" && strings.TrimSpace(user.GetLastName()) != ""},
-		{Key: "email", Label: "Email address", Hint: "Add an email for receipts and prize updates", Weight: 15,
-			Done: hasEmail},
-		{Key: "email_verified", Label: "Verified email", Hint: "Confirm the link we email you", Weight: 10,
-			Done: hasEmail && user.GetEmailVerified()},
-		{Key: "date_of_birth", Label: "Date of birth", Hint: "Add your date of birth", Weight: 15,
+		{Key: "date_of_birth", Label: "Date of birth", Hint: "Add your date of birth", Weight: 20,
 			Done: attribute(user, attrDateOfBirth) != ""},
-		{Key: "location", Label: "Location", Hint: "Set your country and state", Weight: 15,
+		{Key: "location", Label: "Location", Hint: "Set your country and state", Weight: 25,
 			Done: attribute(user, attrCountry) != "" && attribute(user, attrState) != ""},
 	}
 

@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/nextools"
+	"github.com/charmmtech/nextools/access"
 )
 
 type scopeRepo struct{ fakeUsers }
@@ -51,7 +52,7 @@ func TestManagersOnlySeeTheirCountry(t *testing.T) {
 	as := func(role, country string) context.Context {
 		claims := &nextools.Claims{Id: "me", Name: "me", Country: country}
 		claims.RealmAccess.Roles = []string{role}
-		return context.WithValue(context.Background(), nextools.ContextKeyUser, claims)
+		return access.WithPermissions(context.WithValue(context.Background(), nextools.ContextKeyUser, claims), access.UsersRead, access.StaffRead)
 	}
 	machine := context.WithValue(context.Background(), nextools.ContextKeyUser, &nextools.Claims{Id: "svc", PreferredUsername: "service-account-workflow"})
 
@@ -166,7 +167,7 @@ func TestManagersSeePhoneCustomersFromTheirCountry(t *testing.T) {
 		if got := canSee(claims, user); got != c.want {
 			t.Errorf("%s: canSee = %v, want %v", c.name, got, c.want)
 		}
-		if err := manageable(claims, user); err == nil {
+		if err := manageable(t.Context(), claims, user); err == nil {
 			t.Errorf("%s: a manager may change an account with no saved country", c.name)
 		}
 	}

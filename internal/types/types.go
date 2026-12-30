@@ -52,7 +52,6 @@ type IdentityRepository interface {
 type ProfileChange struct {
 	FirstName  *string
 	LastName   *string
-	Email      *string
 	Attributes map[string]string
 }
 

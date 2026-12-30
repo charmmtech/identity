@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/nextools"
+	"github.com/charmmtech/nextools/access"
 )
 
 // guardRepo records the last write that got through.
@@ -61,14 +62,32 @@ func TestStaffGuard(t *testing.T) {
 	} {
 		repo.users = append(repo.users, &identityv1.User{Id: id, Roles: []string{u[0], "default-roles-gh-realm"}, Attributes: attrs(u[1])})
 	}
+	repo.users = append(repo.users,
+		&identityv1.User{Id: "customer-gh", Roles: []string{"User"}, Attributes: attrs("GH")},
+		&identityv1.User{Id: "customer-phone", Username: "233241234567", Enabled: true, Roles: []string{"User"}, Attributes: map[string]*identityv1.AttributeValues{
+			"phoneNumber": {Values: []string{"+233241234567"}}, "phoneNumberVerified": {Values: []string{"true"}},
+		}})
 	service := &identityService{repository: repo}
 	as := func(id, country string, roles ...string) context.Context {
 		c := &nextools.Claims{Id: id, Name: id, Country: country}
 		c.RealmAccess.Roles = roles
-		return context.WithValue(context.Background(), nextools.ContextKeyUser, c)
+		// A Country Manager looks after accounts, and gives out Campaign Manager only. Others here
+		// register suppliers.
+		ctx := access.WithGrants(context.WithValue(context.Background(), nextools.ContextKeyUser, c), "Campaign Manager")
+		if c.HasRole("Country Manager") {
+			return access.WithPermissions(ctx, access.UsersRead, access.UsersManage, access.StaffRead, access.StaffManage, access.PasswordsManage)
+		}
+		return access.WithGrants(access.WithPermissions(ctx, access.SuppliersManage))
 	}
 	manager := as("me", "GH", "Country Manager")
+	partners := as("p", "GH", "Partner desk")
 	root := as("boss", "", "Root")
+	with := func(permissions ...string) context.Context {
+		return access.WithPermissions(as("w", "GH", "Desk"), permissions...)
+	}
+	customers := with(access.UsersRead, access.UsersManage, access.PasswordsManage)
+	hr := with(access.StaffRead, access.StaffManage)
+	hr = access.WithGrants(hr, "Campaign Manager")
 	machine := context.WithValue(context.Background(), nextools.ContextKeyUser, &nextools.Claims{Id: "svc", PreferredUsername: "service-account-workflow"})
 
 	password := func(ctx context.Context, id string) error {
@@ -81,6 +100,10 @@ func TestStaffGuard(t *testing.T) {
 	}
 	role := func(ctx context.Context, role string) error {
 		_, err := service.AssignRolesToUser(ctx, connect.NewRequest(&identityv1.AssignRolesToUserRequest{UserId: "campaign-gh", RoleNames: []string{role}}))
+		return err
+	}
+	supplier := func(ctx context.Context, id string) error {
+		_, err := service.AssignRolesToUser(ctx, connect.NewRequest(&identityv1.AssignRolesToUserRequest{UserId: id, RoleNames: []string{"Supplier"}}))
 		return err
 	}
 	createIn := func(ctx context.Context, country string) error {
@@ -111,6 +134,20 @@ func TestStaffGuard(t *testing.T) {
 		{"manager deletes a customer abroad", func() error { return remove(manager, "customer-ng") }, false},
 		{"manager deletes a customer without a country", func() error { return remove(manager, "customer-none") }, false},
 		{"manager without a country", func() error { return password(as("x", "", "Country Manager"), "campaign-gh") }, false},
+		{"customer desk resets a customer's password", func() error { return password(customers, "customer-gh") }, true},
+		{"customer desk resets staff's password", func() error { return password(customers, "campaign-gh") }, false},
+		{"customer desk deletes a customer", func() error { return remove(customers, "customer-gh") }, true},
+		{"customer desk deletes staff", func() error { return remove(customers, "campaign-gh") }, false},
+		{"customer desk edits staff", func() error { return update(customers, "campaign-gh", "GH") }, false},
+		{"customer desk adds staff to a group", func() error { return group(customers, "g-campaign") }, false},
+		{"HR deletes staff", func() error { return remove(hr, "campaign-gh") }, true},
+		{"HR deletes a customer", func() error { return remove(hr, "customer-gh") }, false},
+		{"HR gives a staff role", func() error { return role(hr, "Campaign Manager") }, true},
+		{"HR edits staff", func() error { return update(hr, "campaign-gh", "GH") }, true},
+		{"HR sets a password through an edit", func() error {
+			_, err := service.UpdateUser(hr, connect.NewRequest(&identityv1.UpdateUserRequest{Id: "campaign-gh", User: &identityv1.UserRequest{Password: "x"}}))
+			return err
+		}, false},
 		{"root resets anyone", func() error { return password(root, "other-cm") }, true},
 		{"service resets anyone", func() error { return password(machine, "campaign-ng") }, true},
 		{"manager adds to the Root group", func() error { return group(manager, "g-root") }, false},
@@ -120,6 +157,13 @@ func TestStaffGuard(t *testing.T) {
 		{"root adds to the Root group", func() error { return group(root, "g-root") }, true},
 		{"manager grants Country Manager", func() error { return role(manager, "Country Manager") }, false},
 		{"manager grants Campaign Manager", func() error { return role(manager, "Campaign Manager") }, true},
+		{"partner desk makes a customer a supplier", func() error { return supplier(partners, "customer-gh") }, true},
+		{"partner desk makes a phone customer a supplier", func() error { return supplier(partners, "customer-phone") }, true},
+		{"partner desk makes a customer abroad a supplier", func() error { return supplier(partners, "customer-ng") }, false},
+		{"partner desk makes someone from nowhere a supplier", func() error { return supplier(partners, "customer-none") }, false},
+		{"partner desk makes staff a supplier", func() error { return supplier(partners, "campaign-gh") }, false},
+		{"partner desk edits a customer", func() error { return update(partners, "customer-gh", "GH") }, false},
+		{"manager makes a customer a supplier", func() error { return supplier(manager, "customer-gh") }, true},
 		{"manager creates abroad", func() error { return createIn(manager, "NG") }, false},
 		{"manager moves staff abroad", func() error { return update(manager, "campaign-gh", "NG") }, false},
 	} {
@@ -139,5 +183,11 @@ func TestStaffGuard(t *testing.T) {
 	}
 	if err := update(manager, "campaign-gh", ""); err != nil || repo.user.GetAttributes()["country"].GetValues()[0] != "GH" {
 		t.Errorf("updated without a country: %v %v", repo.user, err)
+	}
+
+	// Making a phone customer a partner saves their country and keeps the rest of the account.
+	if err := supplier(partners, "customer-phone"); err != nil || repo.user.GetAttributes()["country"].GetValues()[0] != "GH" ||
+		repo.user.GetAttributes()["phoneNumber"].GetValues()[0] != "+233241234567" || repo.user.GetUsername() != "233241234567" || !repo.user.GetEnabled() {
+		t.Errorf("phone customer: %v %v", repo.user, err)
 	}
 }

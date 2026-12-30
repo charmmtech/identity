@@ -18,21 +18,15 @@ func attrs(kv ...string) map[string]*identityv1.AttributeValues {
 func TestProfileCompletion(t *testing.T) {
 	phoneOnly := &identityv1.User{Attributes: attrs(attrPhoneNumber, "+233201234567")}
 	got := profileCompletion(phoneOnly)
-	if got.Percent != 20 || got.NextKey != "name" {
+	if got.Percent != 25 || got.NextKey != "name" {
 		t.Errorf("phone-only = %d%% next %q", got.Percent, got.NextKey)
 	}
 
-	full := &identityv1.User{FirstName: "Ama", LastName: "Mensah", Email: "ama@example.com", EmailVerified: true,
+	full := &identityv1.User{FirstName: "Ama", LastName: "Mensah",
 		Attributes: attrs(attrPhoneNumber, "+233201234567", attrDateOfBirth, "1995-04-02", attrCountry, "GH", attrState, "AA")}
 	got = profileCompletion(full)
 	if got.Percent != 100 || got.NextKey != "" {
 		t.Errorf("full = %d%% next %q", got.Percent, got.NextKey)
-	}
-
-	// An unverified email counts for the email item only.
-	full.EmailVerified = false
-	if got = profileCompletion(full); got.Percent != 90 || got.NextKey != "email_verified" {
-		t.Errorf("unverified email = %d%% next %q", got.Percent, got.NextKey)
 	}
 }
 
