@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/nextools"
+	"github.com/charmmtech/nextools/access"
 	"github.com/nyaruka/phonenumbers"
 	"google.golang.org/protobuf/proto"
 )
@@ -45,6 +46,44 @@ func canSee(claims *nextools.Claims, user *identityv1.User) bool {
 	return claims == nil || user.GetId() == claims.Id || inCountryOf(claims, user) || phoneInCountryOf(claims, user)
 }
 
+// maySee is canSee for one account, loaded with its roles: staff and everyone else take their own
+// permission to read. People always see themselves.
+func maySee(ctx context.Context, claims *nextools.Claims, user *identityv1.User) bool {
+	return canSee(claims, user) && (claims == nil || user.GetId() == claims.Id || access.Can(ctx, toRead(user)...))
+}
+
+// readable returns a filter for accounts listed without their roles, which would cost a Keycloak call
+// each. Someone who reads only staff, or everyone but staff, needs to know who the staff are.
+func (service *identityService) readable(ctx context.Context) (func(*identityv1.User) bool, error) {
+	staff, others := access.Can(ctx, access.StaffRead), access.Can(ctx, toRead(nil)...)
+	if staff && others {
+		return func(*identityv1.User) bool { return true }, nil
+	}
+	roles, err := service.repository.ListRoles(ctx, &identityv1.ListRolesRequest{})
+	if err != nil {
+		return nil, err
+	}
+	isStaff := map[string]bool{}
+	for _, role := range roles {
+		if !nextools.IsStaffRole(role.GetName()) {
+			continue
+		}
+		holders, err := service.repository.ListUsers(ctx, &identityv1.ListUsersRequest{Role: role.GetName()})
+		if err != nil {
+			return nil, err
+		}
+		for _, user := range holders {
+			isStaff[user.GetId()] = true
+		}
+	}
+	return func(user *identityv1.User) bool {
+		if isStaff[user.GetId()] {
+			return staff
+		}
+		return others
+	}, nil
+}
+
 // errUserNotFound is also the answer for an account abroad, so it doesn't reveal that it exists.
 func errUserNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("user not found"))
@@ -60,7 +99,7 @@ func (service *identityService) requireVisible(ctx context.Context, userID strin
 	if err != nil {
 		return err
 	}
-	if !canSee(claims, user) {
+	if !maySee(ctx, claims, user) {
 		return errUserNotFound()
 	}
 	return nil
@@ -83,6 +122,10 @@ func (service *identityService) listUsersInCountry(ctx context.Context, claims *
 	scan := proto.Clone(req).(*identityv1.ListUsersRequest)
 	scan.IncludeRoles, scan.IncludeGroups, scan.Page = false, false, nil
 
+	mayRead, err := service.readable(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var found []*identityv1.User
 	for page := int32(0); ; page++ {
 		if !byMembership { // a role or group filter returns everyone at once
@@ -93,7 +136,7 @@ func (service *identityService) listUsersInCountry(ctx context.Context, claims *
 			return nil, err
 		}
 		for _, user := range users {
-			if canSee(claims, user) {
+			if canSee(claims, user) && mayRead(user) {
 				found = append(found, user)
 			}
 		}

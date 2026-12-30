@@ -4,20 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/nextools"
+	"github.com/charmmtech/nextools/access"
 )
 
-// The authz policy says which roles may call an RPC. The checks here say whose account the call may
-// touch. Without them a Country Manager could join the Root group, or reset a super admin's password
-// and sign in as them. They are the same limits the console shows (platform app/features/hr/staff.ts).
-
-// protectedRoles are only granted, removed or managed by Root.
-var protectedRoles = []string{"Root", "Country Manager"}
+// The authz policy says which permission an RPC needs. The checks here say whose account the call may
+// touch. Without them a manager could join the Root group, or reset a super admin's password and sign
+// in as them. Nobody may hand out, or look after someone with, a role that allows more than their own:
+// the access service decides that (access.RequireGrant).
 
 func denied(message string) error {
 	return connect.NewError(connect.CodePermissionDenied, errors.New(message))
@@ -39,8 +39,31 @@ func limitedManager(ctx context.Context) (*nextools.Claims, error) {
 	return claims, nil
 }
 
-// requireManageable refuses changes to an account the caller isn't allowed to manage.
-func (service *identityService) requireManageable(ctx context.Context, userID string) error {
+func isStaffAccount(user *identityv1.User) bool {
+	return slices.ContainsFunc(user.GetRoles(), nextools.IsStaffRole)
+}
+
+// toManage and toRead are the permissions for an account: customers and staff have their own.
+func toManage(user *identityv1.User) []string {
+	if isStaffAccount(user) {
+		return []string{access.StaffManage}
+	}
+	return []string{access.UsersManage}
+}
+
+// Partner pages show the people behind partners, and customers who could become one.
+func toRead(user *identityv1.User) []string {
+	if isStaffAccount(user) {
+		return []string{access.StaffRead}
+	}
+	return []string{access.UsersRead, access.AgentsRead, access.SuppliersManage, access.InfluencersManage, access.AgentsManage}
+}
+
+func toAddToStaff(*identityv1.User) []string { return []string{access.StaffManage} }
+
+// requireManageable refuses changes to an account the caller isn't allowed to manage. needs says which
+// permissions allow this change to it: any one is enough.
+func (service *identityService) requireManageable(ctx context.Context, userID string, needs func(*identityv1.User) []string) error {
 	claims, err := limitedManager(ctx)
 	if claims == nil || err != nil {
 		return err
@@ -52,33 +75,60 @@ func (service *identityService) requireManageable(ctx context.Context, userID st
 	if err != nil {
 		return err
 	}
-	return manageable(claims, target)
+	if err := access.Require(ctx, needs(target)...); err != nil {
+		return err
+	}
+	return manageable(ctx, claims, target)
 }
 
-func manageable(claims *nextools.Claims, target *identityv1.User) error {
-	for _, role := range protectedRoles {
-		if containsRole(target.GetRoles(), role) {
-			return denied(fmt.Sprintf("only a super admin can manage a %s account", role))
-		}
-	}
+func manageable(ctx context.Context, claims *nextools.Claims, target *identityv1.User) error {
 	if !inCountryOf(claims, target) {
 		return denied("this account is outside your country")
 	}
-	return nil
+	return access.RequireGrant(ctx, target.GetRoles()...)
 }
 
-// requireGrantable refuses roles only Root hands out.
-func requireGrantable(ctx context.Context, roles []string) error {
+// requireOwnRole refuses changes to a role that allows more than the caller's own, and to the roles
+// customers and partners have, which only Root changes.
+func requireOwnRole(ctx context.Context, role string) error {
 	claims, err := limitedManager(ctx)
 	if claims == nil || err != nil {
 		return err
 	}
-	for _, role := range protectedRoles {
-		if slices.ContainsFunc(roles, func(r string) bool { return strings.EqualFold(r, role) }) {
-			return denied(fmt.Sprintf("only a super admin can grant the %s role", role))
-		}
+	if !nextools.IsStaffRole(role) {
+		return denied(fmt.Sprintf("only a super admin can change the %s role", role))
 	}
-	return nil
+	return access.RequireGrant(ctx, role)
+}
+
+// becomePartner prepares someone's account for a partner role (Supplier, Influencer or Agent). It
+// returns an error if the caller may not make them a partner.
+func (service *identityService) becomePartner(ctx context.Context, claims *nextools.Claims, target *identityv1.User) error {
+	if claims.Id == target.GetId() {
+		return denied("you can't manage your own account here")
+	}
+	if isStaffAccount(target) && !access.Can(ctx, access.StaffManage) {
+		return denied("this is a staff account: only someone who manages staff can make it a partner")
+	}
+	if !phoneInCountryOf(claims, target) {
+		return manageable(ctx, claims, target)
+	}
+	if err := access.RequireGrant(ctx, target.GetRoles()...); err != nil {
+		return err
+	}
+	// Customers who signed up by phone have no country saved. A partner needs one, and the number they
+	// verified says which. An update replaces the whole account, so everything else is sent back as is.
+	attributes := maps.Clone(target.GetAttributes())
+	if attributes == nil {
+		attributes = map[string]*identityv1.AttributeValues{}
+	}
+	attributes[attrCountry] = &identityv1.AttributeValues{Values: []string{strings.ToUpper(claims.Country)}}
+	_, err := service.repository.UpdateUser(ctx, &identityv1.UpdateUserRequest{Id: target.GetId(), User: &identityv1.UserRequest{
+		Username: target.GetUsername(), Email: target.GetEmail(), EmailVerified: target.GetEmailVerified(),
+		FirstName: target.GetFirstName(), LastName: target.GetLastName(), Enabled: target.GetEnabled(),
+		MfaEnabled: target.GetMfaEnabled(), RequiredActions: target.GetRequiredActions(), Attributes: attributes,
+	}})
+	return err
 }
 
 // requireGrantableGroups applies the same limit to groups, which hand their roles to every member.
@@ -96,7 +146,7 @@ func (service *identityService) requireGrantableGroups(ctx context.Context, grou
 		if strings.Contains(strings.Trim(group.GetPath(), "/"), "/") {
 			return denied("only a super admin can add people to a subgroup")
 		}
-		if err := requireGrantable(ctx, group.GetRoles()); err != nil {
+		if err := access.RequireGrant(ctx, group.GetRoles()...); err != nil {
 			return err
 		}
 	}

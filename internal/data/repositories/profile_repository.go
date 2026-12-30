@@ -28,13 +28,6 @@ func (repository *keycloakRepository) UpdateOwnProfile(ctx context.Context, user
 	if change.LastName != nil {
 		user.LastName = gocloak.StringP(strings.TrimSpace(*change.LastName))
 	}
-	if change.Email != nil {
-		email := strings.ToLower(strings.TrimSpace(*change.Email))
-		if email != strings.ToLower(gocloak.PString(user.Email)) {
-			user.Email = gocloak.StringP(email)
-			user.EmailVerified = gocloak.BoolP(false)
-		}
-	}
 	if len(change.Attributes) > 0 {
 		attributes := map[string][]string{}
 		if user.Attributes != nil {

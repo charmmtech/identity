@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"errors"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -10,6 +10,7 @@ import (
 	identityv1 "github.com/charmmtech/identity/gen/charmmtech/identity/v1"
 	"github.com/charmmtech/identity/internal/types"
 	"github.com/charmmtech/nextools"
+	"github.com/charmmtech/nextools/access"
 )
 
 type identityService struct {
@@ -30,7 +31,7 @@ func (service *identityService) GetUser(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	if !canSee(claims, user) {
+	if !maySee(ctx, claims, user) {
 		return nil, errUserNotFound()
 	}
 	return &identityv1.GetUserResponse{User: user}, nil
@@ -81,20 +82,25 @@ func (service *identityService) UpdateUser(ctx context.Context, req *connect.Req
 		if err != nil {
 			return nil, err
 		}
-		if err := manageable(claims, target); err != nil {
+		if err := manageable(ctx, claims, target); err != nil {
 			return nil, err
+		}
+		if !access.Can(ctx, toManage(target)...) {
+			if isStaffAccount(target) || !isAgentAccount(target) {
+				return nil, denied("your role doesn't let you change this account")
+			}
+			// The policy looked at the attributes sent; this is the account they are for.
+			if err := access.Require(ctx, access.AgentsManage, access.PartnerApprovalsManage); err != nil {
+				return nil, err
+			}
+		}
+		if req.Msg.GetUser().GetPassword() != "" {
+			if err := access.Require(ctx, access.PasswordsManage); err != nil {
+				return nil, err
+			}
 		}
 		if err := pinCountry(ctx, req.Msg.GetUser(), userAttribute(target, "country")); err != nil {
 			return nil, err
-		}
-	}
-	if campaignManager(ctx) {
-		target, err := service.repository.GetUser(ctx, req.Msg.GetId())
-		if err != nil {
-			return nil, err
-		}
-		if !isAgentAccount(target) {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only update agent accounts"))
 		}
 	}
 	user, err := service.repository.UpdateUser(ctx, req.Msg)
@@ -105,7 +111,7 @@ func (service *identityService) UpdateUser(ctx context.Context, req *connect.Req
 }
 
 func (service *identityService) DeleteUser(ctx context.Context, req *connect.Request[identityv1.DeleteUserRequest]) (*identityv1.DeleteUserResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetId(), toManage); err != nil {
 		return nil, err
 	}
 	if err := service.repository.DeleteUser(ctx, req.Msg.GetId()); err != nil {
@@ -115,7 +121,7 @@ func (service *identityService) DeleteUser(ctx context.Context, req *connect.Req
 }
 
 func (service *identityService) SetUserEnabled(ctx context.Context, req *connect.Request[identityv1.SetUserEnabledRequest]) (*identityv1.SetUserEnabledResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetId(), toManage); err != nil {
 		return nil, err
 	}
 	user, err := service.repository.SetUserEnabled(ctx, req.Msg.GetId(), req.Msg.GetEnabled())
@@ -126,7 +132,7 @@ func (service *identityService) SetUserEnabled(ctx context.Context, req *connect
 }
 
 func (service *identityService) SetUserPassword(ctx context.Context, req *connect.Request[identityv1.SetUserPasswordRequest]) (*identityv1.SetUserPasswordResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetId(), toRead); err != nil {
 		return nil, err
 	}
 	if err := service.repository.SetUserPassword(ctx, req.Msg); err != nil {
@@ -147,7 +153,7 @@ func (service *identityService) ListUserSessions(ctx context.Context, req *conne
 }
 
 func (service *identityService) RevokeUserSession(ctx context.Context, req *connect.Request[identityv1.RevokeUserSessionRequest]) (*identityv1.RevokeUserSessionResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetUserId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetUserId(), toManage); err != nil {
 		return nil, err
 	}
 	if err := service.repository.RevokeUserSession(ctx, req.Msg); err != nil {
@@ -168,7 +174,7 @@ func (service *identityService) GetUserMfa(ctx context.Context, req *connect.Req
 }
 
 func (service *identityService) UpdateUserMfa(ctx context.Context, req *connect.Request[identityv1.UpdateUserMfaRequest]) (*identityv1.UpdateUserMfaResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetUserId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetUserId(), toManage); err != nil {
 		return nil, err
 	}
 	status, err := service.repository.UpdateUserMfa(ctx, req.Msg)
@@ -179,19 +185,29 @@ func (service *identityService) UpdateUserMfa(ctx context.Context, req *connect.
 }
 
 func (service *identityService) AssignRolesToUser(ctx context.Context, req *connect.Request[identityv1.AssignRolesToUserRequest]) (*identityv1.AssignRolesToUserResponse, error) {
-	if err := requireGrantable(ctx, req.Msg.GetRoleNames()); err != nil {
+	names := req.Msg.GetRoleNames()
+	if err := access.RequireGrant(ctx, names...); err != nil {
 		return nil, err
 	}
-	if err := service.requireManageable(ctx, req.Msg.GetUserId()); err != nil {
+	claims, err := limitedManager(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if campaignManager(ctx) {
+	if claims != nil && len(names) == 1 && slices.Contains([]string{"Supplier", "Influencer", "Agent"}, names[0]) {
 		target, err := service.repository.GetUser(ctx, req.Msg.GetUserId())
 		if err != nil {
 			return nil, err
 		}
-		if !isAgentAccount(target) {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("campaign managers may only assign roles to agent accounts"))
+		if err := service.becomePartner(ctx, claims, target); err != nil {
+			return nil, err
+		}
+	} else {
+		needs := toManage
+		if slices.ContainsFunc(names, nextools.IsStaffRole) {
+			needs = toAddToStaff
+		}
+		if err := service.requireManageable(ctx, req.Msg.GetUserId(), needs); err != nil {
+			return nil, err
 		}
 	}
 	roles, err := service.repository.AssignRolesToUser(ctx, req.Msg)
@@ -199,11 +215,6 @@ func (service *identityService) AssignRolesToUser(ctx context.Context, req *conn
 		return nil, err
 	}
 	return &identityv1.AssignRolesToUserResponse{Roles: roles}, nil
-}
-
-func campaignManager(ctx context.Context) bool {
-	claims, _ := ctx.Value(nextools.ContextKeyUser).(*nextools.Claims)
-	return claims != nil && claims.HasRole("Campaign Manager")
 }
 
 func isAgentAccount(user *identityv1.User) bool {
@@ -217,7 +228,7 @@ func isAgentAccount(user *identityv1.User) bool {
 }
 
 func (service *identityService) RemoveRolesFromUser(ctx context.Context, req *connect.Request[identityv1.RemoveRolesFromUserRequest]) (*identityv1.RemoveRolesFromUserResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetUserId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetUserId(), toManage); err != nil {
 		return nil, err
 	}
 	roles, err := service.repository.RemoveRolesFromUser(ctx, req.Msg)
@@ -231,7 +242,7 @@ func (service *identityService) AddUserToGroups(ctx context.Context, req *connec
 	if err := service.requireGrantableGroups(ctx, req.Msg.GetGroupIds()); err != nil {
 		return nil, err
 	}
-	if err := service.requireManageable(ctx, req.Msg.GetUserId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetUserId(), toAddToStaff); err != nil {
 		return nil, err
 	}
 	groups, err := service.repository.AddUserToGroups(ctx, req.Msg)
@@ -242,7 +253,7 @@ func (service *identityService) AddUserToGroups(ctx context.Context, req *connec
 }
 
 func (service *identityService) RemoveUserFromGroups(ctx context.Context, req *connect.Request[identityv1.RemoveUserFromGroupsRequest]) (*identityv1.RemoveUserFromGroupsResponse, error) {
-	if err := service.requireManageable(ctx, req.Msg.GetUserId()); err != nil {
+	if err := service.requireManageable(ctx, req.Msg.GetUserId(), toManage); err != nil {
 		return nil, err
 	}
 	groups, err := service.repository.RemoveUserFromGroups(ctx, req.Msg)
@@ -277,6 +288,9 @@ func (service *identityService) CreateRole(ctx context.Context, req *connect.Req
 }
 
 func (service *identityService) UpdateRole(ctx context.Context, req *connect.Request[identityv1.UpdateRoleRequest]) (*identityv1.UpdateRoleResponse, error) {
+	if err := requireOwnRole(ctx, req.Msg.GetRoleName()); err != nil {
+		return nil, err
+	}
 	role, err := service.repository.UpdateRole(ctx, req.Msg)
 	if err != nil {
 		return nil, err
@@ -285,6 +299,9 @@ func (service *identityService) UpdateRole(ctx context.Context, req *connect.Req
 }
 
 func (service *identityService) DeleteRole(ctx context.Context, req *connect.Request[identityv1.DeleteRoleRequest]) (*identityv1.DeleteRoleResponse, error) {
+	if err := requireOwnRole(ctx, req.Msg.GetRoleName()); err != nil {
+		return nil, err
+	}
 	if err := service.repository.DeleteRole(ctx, req.Msg.GetRoleName()); err != nil {
 		return nil, err
 	}
@@ -316,6 +333,9 @@ func (service *identityService) CreateGroup(ctx context.Context, req *connect.Re
 }
 
 func (service *identityService) UpdateGroup(ctx context.Context, req *connect.Request[identityv1.UpdateGroupRequest]) (*identityv1.UpdateGroupResponse, error) {
+	if err := service.requireGrantableGroups(ctx, []string{req.Msg.GetId()}); err != nil {
+		return nil, err
+	}
 	group, err := service.repository.UpdateGroup(ctx, req.Msg)
 	if err != nil {
 		return nil, err
@@ -324,6 +344,9 @@ func (service *identityService) UpdateGroup(ctx context.Context, req *connect.Re
 }
 
 func (service *identityService) DeleteGroup(ctx context.Context, req *connect.Request[identityv1.DeleteGroupRequest]) (*identityv1.DeleteGroupResponse, error) {
+	if err := service.requireGrantableGroups(ctx, []string{req.Msg.GetId()}); err != nil {
+		return nil, err
+	}
 	if err := service.repository.DeleteGroup(ctx, req.Msg.GetId()); err != nil {
 		return nil, err
 	}
@@ -331,6 +354,12 @@ func (service *identityService) DeleteGroup(ctx context.Context, req *connect.Re
 }
 
 func (service *identityService) AssignRolesToGroup(ctx context.Context, req *connect.Request[identityv1.AssignRolesToGroupRequest]) (*identityv1.AssignRolesToGroupResponse, error) {
+	if err := access.RequireGrant(ctx, req.Msg.GetRoleNames()...); err != nil {
+		return nil, err
+	}
+	if err := service.requireGrantableGroups(ctx, []string{req.Msg.GetId()}); err != nil {
+		return nil, err
+	}
 	roles, err := service.repository.AssignRolesToGroup(ctx, req.Msg)
 	if err != nil {
 		return nil, err
@@ -339,6 +368,9 @@ func (service *identityService) AssignRolesToGroup(ctx context.Context, req *con
 }
 
 func (service *identityService) RemoveRolesFromGroup(ctx context.Context, req *connect.Request[identityv1.RemoveRolesFromGroupRequest]) (*identityv1.RemoveRolesFromGroupResponse, error) {
+	if err := service.requireGrantableGroups(ctx, []string{req.Msg.GetId()}); err != nil {
+		return nil, err
+	}
 	roles, err := service.repository.RemoveRolesFromGroup(ctx, req.Msg)
 	if err != nil {
 		return nil, err
